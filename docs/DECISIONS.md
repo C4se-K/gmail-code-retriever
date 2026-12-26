@@ -348,3 +348,35 @@
 - Context: `src/popup.tsx`.
 - Why: not stated.
 - Rejected: Removing it; reason not stated.
+
+## D-044
+- Decision: The demo page has a box where I type an email address. The extension reads it when it is opened and uses it as the sender to look for. Extends D-040.
+- I said: "this email will be read by the extension when its invoked, and be used as the sender email the extension will try to look for."
+- Intent: Supply the sender without typing it into the popup every time (inferred).
+- Context: `demo/index.html` and `src/sender.ts`, after the pipeline was connected.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-045
+- Decision: The search starts right away when the page supplies an address. Reverses the button press in D-040 for that case.
+- I said: Picked "Start right away" from the options offered.
+- Intent: Run the whole pipeline with one click on the extension (inferred).
+- Context: `src/popup.tsx`.
+- Why: Clicking twice felt awkward, as the project overview says (inferred).
+- Rejected: Waiting for Find code; reason not stated.
+
+## D-046
+- Decision: The sender field in the popup stays and is filled from the page.
+- I said: Picked "Keep it, filled from page" from the options offered.
+- Intent: Still be able to type a sender on sites without the box (inferred).
+- Context: `src/popup.tsx`.
+- Why: not stated.
+- Rejected: Removing it; reason not stated.
+
+## D-047
+- Decision: The sender address is read only from the demo page, never from other sites.
+- I said: Approved the plan that proposed this.
+- Intent: Keep other sites from choosing whose codes they get (inferred).
+- Context: `src/sender.ts`, `DEMO_ORIGIN` in `src/config.ts`.
+- Why: A malicious site could name another service as the sender and be handed its code (inferred).
+- Rejected: No alternatives were discussed.

@@ -1,3 +1,5 @@
+import { runInTab } from "./tab";
+
 export interface FillReport {
   /** Undefined if no code field was recognised. */
   input?: "split" | "single";
@@ -180,26 +182,18 @@ async function fillPage(code: string, fill: boolean): Promise<FillReport> {
   return report;
 }
 
-/** Runs `fillPage` in the tab the popup was opened on. */
-async function runInTab(code: string, fill: boolean): Promise<FillReport> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) throw new Error("No open page to fill");
-
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: fillPage,
-    args: [code, fill],
-  });
-  if (!injection?.result) throw new Error("The page returned no result");
-  return injection.result;
+async function runFillPage(code: string, fill: boolean): Promise<FillReport> {
+  const report = await runInTab(fillPage, [code, fill]);
+  if (!report) throw new Error("The page returned no result");
+  return report;
 }
 
 /** Fills the code into the page and clicks verify. */
 export function fillCode(code: string): Promise<FillReport> {
-  return runInTab(code, true);
+  return runFillPage(code, true);
 }
 
 /** Reports the field this code would go into, without touching the page. */
 export function findField(code: string): Promise<FillReport> {
-  return runInTab(code, false);
+  return runFillPage(code, false);
 }

@@ -1,16 +1,7 @@
 // @vitest-environment happy-dom
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { fillCode, findField } from "../../src/fill";
-
-/** Without the script tag, which can't load here. The tests import it. */
-const DEMO_BODY = readFileSync(
-  join(import.meta.dirname, "../../demo/index.html"),
-  "utf8",
-)
-  .match(/<body>([\s\S]*)<\/body>/)![1]
-  .replace(/<script[\s\S]*?<\/script>/g, "");
+import { DEMO_BODY, stubTab } from "../helpers/page";
 
 function text(id: string): string {
   return document.getElementById(id)?.textContent ?? "";
@@ -39,19 +30,7 @@ beforeEach(async () => {
   // @ts-expect-error The demo page is plain JavaScript without types.
   await import("../../demo/demo.js");
 
-  vi.stubGlobal("chrome", {
-    tabs: { query: vi.fn(async () => [{ id: 1 }]) },
-    scripting: {
-      executeScript: vi.fn(
-        async ({ func, args }: { func: Function; args: unknown[] }) => {
-          // Rebuilt from its source as Chrome does, so using anything from
-          // outside its own body fails here too.
-          const rebuilt = new Function(`return (${func})`)();
-          return [{ result: await rebuilt(...args) }];
-        },
-      ),
-    },
-  });
+  stubTab();
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -104,4 +83,13 @@ test("an accepted code leaves no field behind, a wrong one does", async () => {
   expect((await findField(code)).input).toBe("split");
   await fillCode(code);
   expect((await findField(code)).input).toBeUndefined();
+});
+
+test("filling leaves the sender email box alone", async () => {
+  const code = generateCode({ layout: "single", hints: "off", submit: "button" });
+  const box = document.querySelector<HTMLInputElement>("#sender-email")!;
+  box.value = "no-reply@example.com";
+  await fillCode(code);
+  expect(text("result")).toBe("Code accepted");
+  expect(box.value).toBe("no-reply@example.com");
 });

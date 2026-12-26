@@ -15,7 +15,7 @@ Before you start, run `npm run build` and reload the extension in `brave://exten
 
 ## Filling the demo page
 
-Run `npm run demo` and open `http://localhost:5174`. For each row, set the toggles, press Test, paste the code into the extension and click OK. Expected each time: the page shows "Code accepted".
+Run `npm run demo` and open `http://localhost:5174`. Leave the sender email box empty, so no search starts. For each row, set the toggles, press Test, paste the code into the extension and click OK. Expected each time: the page shows "Code accepted".
 
 | Input | Hints | Submit | Result |
 |---|---|---|---|
@@ -32,5 +32,6 @@ Run `npm run demo` and open `http://localhost:5174`. For each row, set the toggl
 
 | Check | Steps | Expected | Result |
 |---|---|---|---|
-| Older code on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code, then a newer email with a wrong code. Search for that sender. Mail from your own account is not searched. | The wrong code is tried first, then the older one. The page shows "Code accepted". | |
+| One click on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code. Enter that account's address in the sender email box, then click the extension. | The popup shows the address and searches on its own. The page shows "Code accepted" without another click. | |
+| Older code on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code, then a newer email with a wrong code. Enter that sender on the page and click the extension. Mail from your own account is not searched. | The wrong code is tried first, then the older one. The page shows "Code accepted". | |
 | One real code request from a real site. | On the site, click send code and wait for the email. Then open the extension, enter the sender and press Find code. | The code is found, filled in and accepted by the site. | |

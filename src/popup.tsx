@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import type { CheckResult } from "./check";
 import { fillCode, type FillReport } from "./fill";
 import { findCodes, tryCodes } from "./pipeline";
+import { readSenderEmail } from "./sender";
 
 function describeButton({ button, filled, clicked }: FillReport): string {
   if (button === undefined) return "none";
@@ -55,12 +56,11 @@ function Popup() {
     }
   }
 
-  function handleFind(event: FormEvent) {
-    event.preventDefault();
+  function search(address: string) {
     clearResults();
     void run(async () => {
       setStatus("Searching emails…");
-      const results = await findCodes(senderEmail);
+      const results = await findCodes(address);
       setFound(results);
       if (results.length === 0) {
         setStatus("No code from this sender in the last 10 minutes.");
@@ -73,6 +73,20 @@ function Popup() {
       setReport(report);
       setStatus(accepted ? `Accepted: ${accepted}` : "None of the codes worked.");
     });
+  }
+
+  // Once, when the popup opens.
+  useEffect(() => {
+    void readSenderEmail().then((address) => {
+      if (!address) return;
+      setSenderEmail(address);
+      search(address);
+    });
+  }, []);
+
+  function handleFind(event: FormEvent) {
+    event.preventDefault();
+    search(senderEmail);
   }
 
   function handlePaste(event: FormEvent) {
