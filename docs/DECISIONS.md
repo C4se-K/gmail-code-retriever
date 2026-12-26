@@ -88,3 +88,19 @@
 - Context: First run of the 1-day email test.
 - Why: Brave is the browser the extension is loaded in (inferred).
 - Rejected: Using Google Chrome instead, which was the recommended option; reason not stated.
+
+## D-012
+- Decision: The emails the fetch function returns are kept as a list for the next step.
+- I said: "make it so that the function that gets the emails from gmail populates a list for the next step."
+- Intent: Give the code-finding step the emails to work on (inferred).
+- Context: Connecting pipeline step 3 to step 4. The popup only used the number of emails and dropped the rest.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-013
+- Decision: A function `check` takes `emails`, `n` (the expected code length) and `domain` (the URL the popup was invoked on). For now it has no real content and only displays the number of emails, `n` and `domain`, tested with a fake `n` and domain.
+- I said: "for now, leave the content of function empty." and "use a fake domain and n to pass it."
+- Intent: Confirm the inputs reach the function before writing the matching (inferred).
+- Context: Pipeline steps 4 and 5, `src/check.ts`, called from `src/popup.tsx`.
+- Why: not stated.
+- Rejected: not stated.
