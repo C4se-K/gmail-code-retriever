@@ -1,7 +1,7 @@
-import { check, type CheckResult } from "./check";
 import { SCAN_RANGE_SECONDS, SUBMIT_WAIT_MS } from "./config";
 import { fillCode, findField, type FillReport } from "./fill";
 import { fetchRecentEmails } from "./gmail";
+import { queueCodes, type QueuedCode } from "./match";
 
 /** Fake value, until the real one is read from the page. */
 const TEST_CODE_LENGTH = 6;
@@ -13,10 +13,10 @@ export interface TryResult {
   report?: FillReport;
 }
 
-/** Codes recently sent by exactly this address, newest first. */
-export async function findCodes(senderEmail: string): Promise<CheckResult[]> {
+/** Recent codes in the order to try them on this page. */
+export async function findCodes(pageUrl: string): Promise<QueuedCode[]> {
   const emails = await fetchRecentEmails(SCAN_RANGE_SECONDS);
-  return check(emails, TEST_CODE_LENGTH, senderEmail);
+  return queueCodes(emails, pageUrl, TEST_CODE_LENGTH);
 }
 
 /** Whether the page still asks for a code in the field that was just filled. */

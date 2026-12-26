@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { getSender } from "../../src/check";
 import type { GmailMessage } from "../../src/gmail";
-import { isSenderOfSite, queueCodes } from "../../src/match";
+import { getSiteName, isSenderOfSite, queueCodes } from "../../src/match";
 
 function makeEmail(from: string, text = "", date = 0): GmailMessage {
   return {
@@ -61,6 +61,17 @@ describe("the sender does not belong to the website", () => {
   });
 });
 
+describe("the domain shown for a page", () => {
+  test.each([
+    ["https://login.github.com/session?a=b", "github.com"],
+    ["https://www.shop.co.uk/", "shop.co.uk"],
+    ["http://localhost:5174/", "localhost"],
+    ["http://127.0.0.1:8080/", "127.0.0.1"],
+  ])("%s", (pageUrl, name) => {
+    expect(getSiteName(pageUrl)).toBe(name);
+  });
+});
+
 describe("queue", () => {
   const PAGE = "https://github.com/login";
 
@@ -74,7 +85,7 @@ describe("queue", () => {
       makeEmail("a@notgithub.com", "Your code: 555555", 5000),
     ];
     const before = [...emails];
-    const queue = queueCodes(emails, PAGE);
+    const queue = queueCodes(emails, PAGE, 6);
     expect(queue.map(({ code, confirmed }) => [code, confirmed])).toEqual([
       ["333333", true],
       ["111111", true],
@@ -86,7 +97,7 @@ describe("queue", () => {
   });
 
   test("no codes give an empty queue", () => {
-    expect(queueCodes([], PAGE)).toEqual([]);
-    expect(queueCodes([makeEmail("a@github.com", "Hi")], PAGE)).toEqual([]);
+    expect(queueCodes([], PAGE, 6)).toEqual([]);
+    expect(queueCodes([makeEmail("a@github.com", "Hi")], PAGE, 6)).toEqual([]);
   });
 });

@@ -5,12 +5,6 @@ export interface Sender {
   domain: string;
 }
 
-export interface CheckResult {
-  sender: Sender;
-  /** Text, not a number, so leading zeros are kept. */
-  code: string;
-}
-
 /** The digits that follow the word "code", as in "Your code: 123456". */
 const CODE_AFTER_WORD = /\bcode\b\D{0,60}?(?<![\w-])(\d{4,8})(?![\w-])/i;
 /** The other order, as in "123456 is your code". */
@@ -75,32 +69,6 @@ export function findCode(email: GmailMessage): string | undefined {
 }
 
 /** Stub: will check that the code has `n` digits. Always passes. */
-function codeMatchesLength(code: string, n: number): boolean {
+export function codeMatchesLength(code: string, n: number): boolean {
   return true;
-}
-
-/**
- * Lists the verification codes sent by exactly `senderEmail`, newest first.
- * `n` is the expected code length.
- */
-export function check(
-  emails: GmailMessage[],
-  n: number,
-  senderEmail: string,
-): CheckResult[] {
-  const expected = senderEmail.trim().toLowerCase();
-  const newestFirst = [...emails].sort(
-    (a, b) => Number(b.internalDate) - Number(a.internalDate),
-  );
-  const results: CheckResult[] = [];
-  for (const email of newestFirst) {
-    const sender = getSender(email);
-    if (sender.email !== expected) continue;
-
-    const code = findCode(email);
-    if (code === undefined || !codeMatchesLength(code, n)) continue;
-
-    results.push({ sender, code });
-  }
-  return results;
 }

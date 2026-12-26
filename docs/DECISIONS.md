@@ -421,3 +421,28 @@
 - Context: `src/match.ts`, how the queue from D-049 is used later. I picked "Only log the decision" over connecting it now.
 - Why: The more likely codes are tried first, so if only unlikely ones are left, one of them is probably right.
 - Rejected: Only showing unconfirmed codes for copying, because the code is probably the right one even without a match (inferred).
+
+## D-053
+- Decision: The domain matching is connected to the pipeline. Ends D-051.
+- I said: "now, hook the function, match, up to the main pipeline."
+- Intent: Find the code from the page's domain alone (inferred).
+- Context: `src/pipeline.ts` now uses `queueCodes` from `src/match.ts` instead of the exact sender match.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-054
+- Decision: There is no manual input. The extension only reads the page's domain, and searches as soon as it is opened. Both sender boxes and the box for pasting a code are removed. Replaces D-038, D-040, D-043, D-044, D-045, D-046 and D-047.
+- I said: "update the pipeline so that it no longer has manual input, and instead only reads from the domain." For the paste box, I picked "Remove it too" from the options offered.
+- You had: Recommended keeping the paste box as a fallback and for testing the filling.
+- Intent: One click on the extension does everything (inferred).
+- Context: `src/popup.tsx` and `demo/index.html`.
+- Why: not stated.
+- Rejected: Keeping the paste box; reason not stated.
+
+## D-055
+- Decision: The popup displays the domain it read, in the form used to match the senders, such as `github.com` for `login.github.com`.
+- I said: "in the extension, make it display what the read domain was." For the form, I picked "Domain used to match" from the options offered.
+- Intent: See why a code did or didn't match (inferred).
+- Context: `src/popup.tsx`.
+- Why: not stated.
+- Rejected: The page's full host, and showing both; reasons not stated.

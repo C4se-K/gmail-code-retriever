@@ -84,12 +84,3 @@ test("an accepted code leaves no field behind, a wrong one does", async () => {
   await fillCode(code);
   expect((await findField(code)).input).toBeUndefined();
 });
-
-test("filling leaves the sender email box alone", async () => {
-  const code = generateCode({ layout: "single", hints: "off", submit: "button" });
-  const box = document.querySelector<HTMLInputElement>("#sender-email")!;
-  box.value = "no-reply@example.com";
-  await fillCode(code);
-  expect(text("result")).toBe("Code accepted");
-  expect(box.value).toBe("no-reply@example.com");
-});

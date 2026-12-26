@@ -42,12 +42,12 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-test("the last 10 minutes are fetched and checked for the sender", async () => {
-  const email = (from: string, code: string) => ({
+test("the last 10 minutes are searched, the page's domain first", async () => {
+  const email = (from: string, code: string, date: number) => ({
     id: code,
     threadId: code,
     snippet: "",
-    internalDate: "0",
+    internalDate: String(date),
     payload: {
       mimeType: "text/plain",
       headers: [{ name: "From", value: from }],
@@ -55,12 +55,15 @@ test("the last 10 minutes are fetched and checked for the sender", async () => {
     },
   });
   vi.mocked(fetchRecentEmails).mockResolvedValue([
-    email("a@example.com", "111111"),
-    email("b@example.com", "222222"),
+    email("a@mail.example.com", "111111", 1000),
+    email("b@example.org", "222222", 2000),
   ]);
 
-  const results = await findCodes("b@example.com");
-  expect(results.map((result) => result.code)).toEqual(["222222"]);
+  const results = await findCodes("https://login.example.com/");
+  expect(results.map((result) => result.code)).toEqual([
+    "111111",
+    "222222",
+  ]);
   expect(SCAN_RANGE_SECONDS).toBe(600);
   expect(fetchRecentEmails).toHaveBeenCalledWith(SCAN_RANGE_SECONDS);
 });

@@ -1,20 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { check, getSender } from "../../src/check";
-import type { GmailMessage } from "../../src/gmail";
+import { findCode, getSender } from "../../src/check";
 import { readEml } from "../helpers/eml";
 
 const FIXTURES = join(import.meta.dirname, "../fixtures");
 const SAMPLES = join(FIXTURES, "emails");
 const EXPECTED = join(SAMPLES, "expected.json");
 
-/** The code found in an email when its own sender is the expected one. */
 function findCodeIn(path: string): string | undefined {
-  const email = readEml(path);
-  const { email: address } = getSender(email);
-  expect(address).toContain("@");
-  return check([email], 6, address)[0]?.code;
+  return findCode(readEml(path));
 }
 
 function syntheticPath(name: string): string {
@@ -86,55 +81,6 @@ describe("synthetic emails", () => {
     expect(data).toContain("-");
     expect(data).toContain("_");
     expect(findCodeIn(path)).toBe("739105");
-  });
-});
-
-describe("sender and order", () => {
-  const SENDER = "no-reply@example.com";
-
-  function makeEmail(from: string, text: string, date = 0): GmailMessage {
-    return {
-      id: "test",
-      threadId: "test",
-      snippet: "",
-      internalDate: String(date),
-      payload: {
-        mimeType: "text/plain",
-        headers: [{ name: "From", value: from }],
-        body: { size: text.length, data: btoa(text) },
-      },
-    };
-  }
-
-  function codes(emails: GmailMessage[], sender = SENDER): string[] {
-    return check(emails, 6, sender).map((result) => result.code);
-  }
-
-  test.each([
-    ["another domain", "no-reply@example.org"],
-    ["another address on the same domain", "news@example.com"],
-    ["a longer address that contains it", "a-no-reply@example.com"],
-    ["the address only in the name", `"${SENDER}" <x@example.org>`],
-  ])("skipped: %s", (_title, from) => {
-    expect(codes([makeEmail(from, "Your code: 123456")])).toEqual([]);
-  });
-
-  test("case and surrounding spaces are ignored", () => {
-    const email = makeEmail("Shop <No-Reply@Example.com>", "Your code: 123456");
-    expect(codes([email], " NO-REPLY@example.com ")).toEqual(["123456"]);
-  });
-
-  test("codes are newest first, without the emails that have none", () => {
-    const emails = [
-      makeEmail(SENDER, "Your code: 222222", 2000),
-      makeEmail(SENDER, "Welcome!", 4000),
-      // Fewer digits, so sorting the dates as text would go wrong.
-      makeEmail(SENDER, "Your code: 111111", 900),
-      makeEmail(SENDER, "Your code: 333333", 3000),
-    ];
-    const before = [...emails];
-    expect(codes(emails)).toEqual(["333333", "222222", "111111"]);
-    expect(emails).toEqual(before);
   });
 });
 

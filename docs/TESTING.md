@@ -10,12 +10,16 @@ Before you start, run `npm run build` and reload the extension in `brave://exten
 
 | Check | Steps | Expected | Result |
 |---|---|---|---|
-| Sign in from scratch in Brave. | Remove the extension's access in your Google account, restart Brave, open the popup, enter a sender and press Find code. | The sign-in window opens once. The popup closes, so open it and search again. The search then runs without signing in. | |
-| Other sender. | Within 10 minutes of receiving a code, search for a different address on the same domain. | "No code from this sender in the last 10 minutes." | |
+| Sign in from scratch in Brave. | Remove the extension's access in your Google account, restart Brave, then click the extension on any website. | The sign-in window opens once. The popup closes, so click the extension again. The search then runs without signing in. | |
+| Domain on a real site. | Open a site on a subdomain, such as `https://docs.github.com`, and click the extension. | The popup shows the domain without the subdomain, such as `github.com`. | |
+| Not a website. | Open `brave://extensions` and click the extension. | "This page can't be read." No domain is shown. | |
+| No code. | When no code has arrived for more than 10 minutes, click the extension on any website. | "No code in the last 10 minutes." | |
 
 ## Filling the demo page
 
-Run `npm run demo` and open `http://localhost:5174`. Leave the sender email box empty, so no search starts. For each row, set the toggles, press Test, paste the code into the extension and click OK. Expected each time: the page shows "Code accepted".
+Run `npm run demo` and open `http://localhost:5174`. For each row, set the toggles and press Test. From a second email account, send yourself "Your code is" with that code, wait for it to arrive, then click the extension. Mail from your own account is not searched. Expected each time: the popup shows the domain `localhost`, and the page shows "Code accepted" without another click.
+
+No sender belongs to `localhost`, so this also checks that unconfirmed codes are filled in.
 
 | Input | Hints | Submit | Result |
 |---|---|---|---|
@@ -32,6 +36,6 @@ Run `npm run demo` and open `http://localhost:5174`. Leave the sender email box 
 
 | Check | Steps | Expected | Result |
 |---|---|---|---|
-| One click on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code. Enter that account's address in the sender email box, then click the extension. | The popup shows the address and searches on its own. The page shows "Code accepted" without another click. | |
-| Older code on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code, then a newer email with a wrong code. Enter that sender on the page and click the extension. Mail from your own account is not searched. | The wrong code is tried first, then the older one. The page shows "Code accepted". | |
-| One real code request from a real site. | On the site, click send code and wait for the email. Then open the extension, enter the sender and press Find code. | The code is found, filled in and accepted by the site. | |
+| Older code on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code, then a newer email with a wrong code. Then click the extension. | The wrong code is tried first, then the older one. The page shows "Code accepted". | |
+| Confirmed before unconfirmed. | On a real site, click send code and wait for the email. From a second email account, send yourself "Your code is 000000". Then click the extension. | The site's own code is first in the list, although it is older, and is tried first. | |
+| One real code request from a real site. | On the site, click send code and wait for the email. Then click the extension. | The popup shows the site's domain. The code is found, filled in and accepted by the site. | |

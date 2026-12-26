@@ -1,9 +1,12 @@
 import { getDomain } from "tldts";
-import { findCode, getSender, type CheckResult, type Sender } from "./check";
+import { codeMatchesLength, findCode, getSender, type Sender } from "./check";
 import { COMPANY_GROUPS, PUBLIC_MAILBOXES } from "./companies";
 import type { GmailMessage } from "./gmail";
 
-export interface QueuedCode extends CheckResult {
+export interface QueuedCode {
+  sender: Sender;
+  /** Text, not a number, so leading zeros are kept. */
+  code: string;
   /** Whether the sender belongs to the website the code is for. */
   confirmed: boolean;
 }
@@ -15,6 +18,11 @@ export interface QueuedCode extends CheckResult {
 function getRegistrableDomain(urlOrHost: string): string | null {
   // Private suffixes keep apart sites that share a host, as on github.io.
   return getDomain(urlOrHost, { allowPrivateDomains: true });
+}
+
+/** The domain the senders are compared with, or the host if it has none. */
+export function getSiteName(pageUrl: string): string {
+  return getRegistrableDomain(pageUrl) ?? new URL(pageUrl).hostname;
 }
 
 /** Whether the sender's domain is the website's own, or its company's. */
@@ -33,11 +41,13 @@ export function isSenderOfSite(pageUrl: string, sender: Sender): boolean {
 
 /**
  * Lists every code in the emails. Codes whose sender belongs to the website
- * come first, and both groups are newest first.
+ * come first, and both groups are newest first. `n` is the expected code
+ * length.
  */
 export function queueCodes(
   emails: GmailMessage[],
   pageUrl: string,
+  n: number,
 ): QueuedCode[] {
   const newestFirst = [...emails].sort(
     (a, b) => Number(b.internalDate) - Number(a.internalDate),
@@ -46,7 +56,7 @@ export function queueCodes(
   const unconfirmed: QueuedCode[] = [];
   for (const email of newestFirst) {
     const code = findCode(email);
-    if (code === undefined) continue;
+    if (code === undefined || !codeMatchesLength(code, n)) continue;
 
     const sender = getSender(email);
     if (isSenderOfSite(pageUrl, sender)) {
