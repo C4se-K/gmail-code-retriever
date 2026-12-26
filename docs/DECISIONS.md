@@ -497,3 +497,20 @@
 - Context: How to find `n`, after I asked how likely it is to really matter.
 - Why: It rarely matters, and a wrong `n` would skip the right code (inferred).
 - Rejected: Finding `n` from the four clues, for the reason above. Assuming 6 when `n` is unknown, because it would skip codes of other lengths (inferred).
+
+## D-062
+- Decision: After the page accepts a code, archive the one email that supplied it, found by the ID it had when it was retrieved. Archived means that it is in neither the inbox nor spam.
+- I said: "the extension should only archive one email. not more, not less."
+- Intent: Clear the used code email out of the mailbox without touching any other (inferred).
+- Context: Pipeline step 7, `src/gmail.ts` and `src/pipeline.ts`. The plan I approved archives the single message, not its conversation, and doesn't retry if archiving fails.
+- Why: not stated.
+- Rejected: No alternatives were discussed.
+
+## D-063
+- Decision: Reading the emails again to confirm the archiving is only for testing. The extension itself trusts Gmail's answer.
+- I said: Picked "Only for testing" from the options offered.
+- You had: Recommended that the extension reads the email again after every archive and shows the result.
+- Intent: Keep the extension's own work small (inferred).
+- Context: How to tell that the archiving from D-062 succeeded.
+- Why: not stated.
+- Rejected: The extension reading the email again after every archive; reason not stated.

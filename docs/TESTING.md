@@ -52,3 +52,13 @@ No sender belongs to `localhost`, so this also checks that unconfirmed codes are
 | Older code on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code, then a newer email with a wrong code. Then click the extension. | The wrong code is tried first, then the older one. The page shows "Code accepted". | |
 | Confirmed before unconfirmed. | On a real site, click send code and wait for the email. From a second email account, send yourself "Your code is 000000". Then click the extension. | The site's own code is first in the list, although it is older, and is tried first. | |
 | One real code request from a real site. | On the site, click send code and wait for the email. Then click the extension. | The popup shows the site's domain. The code is found, filled in and accepted by the site. | |
+
+## Archiving
+
+Use the demo page, and send the emails from a second account. Give each email its own subject, since Gmail shows emails with the same subject as one conversation.
+
+| Check | Steps | Expected | Result |
+|---|---|---|---|
+| Only the right email, from the inbox. | Press Test and send yourself "Your code is" with that code, then a newer email with a wrong code. Wait for both, then click the extension. | The page shows "Code accepted". The email with the right code is in All Mail but not in the inbox. The one with the wrong code is still in the inbox. | |
+| From spam. | Press Test, send the code and wait for the email. Move it to spam, then click the extension. | The page shows "Code accepted". The email is in All Mail, and in neither spam nor the inbox. | |
+| No code accepted. | Press Test, send yourself a wrong code and click the extension. Wait until it gives up. | "None of the codes worked." The email is still in the inbox. | |

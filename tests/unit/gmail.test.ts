@@ -1,7 +1,11 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { forgetToken, getToken } from "../../src/auth";
 import { TIME_OFFSET_SECONDS } from "../../src/config";
-import { fetchRecentEmails, type GmailMessage } from "../../src/gmail";
+import {
+  archiveEmail,
+  fetchRecentEmails,
+  type GmailMessage,
+} from "../../src/gmail";
 
 vi.mock("../../src/auth", () => ({ getToken: vi.fn(), forgetToken: vi.fn() }));
 
@@ -81,4 +85,59 @@ test("a 401 from gmail drops the stored token and is reported", async () => {
     "Gmail request failed (401): Invalid Credentials",
   );
   expect(forgetToken).toHaveBeenCalledOnce();
+});
+
+describe("archiving", () => {
+  /** A mailbox that keeps its labels, so it can be read again afterwards. */
+  function serveLabels(mailbox: Record<string, string[]>): void {
+    fetchMock.mockImplementation(async (address, init) => {
+      const path = new URL(address).pathname.split("/messages/")[1];
+      if (!path) {
+        return Response.json({
+          messages: Object.keys(mailbox).map((id) => ({ id })),
+        });
+      }
+      const [id, action] = path.split("/");
+      if (action === "modify" && init.method === "POST") {
+        const { removeLabelIds } = JSON.parse(String(init.body));
+        mailbox[id] = mailbox[id].filter(
+          (label) => !removeLabelIds.includes(label),
+        );
+      }
+      return Response.json({ id, labelIds: mailbox[id] });
+    });
+  }
+
+  async function readLabels(): Promise<Record<string, string[] | undefined>> {
+    const emails = await fetchRecentEmails(120);
+    return Object.fromEntries(emails.map(({ id, labelIds }) => [id, labelIds]));
+  }
+
+  test.each(["INBOX", "SPAM"])(
+    "only the given email leaves %s when the emails are read again",
+    async (label) => {
+      serveLabels({
+        a: [label, "UNREAD"],
+        b: [label, "UNREAD"],
+        c: ["INBOX"],
+        d: ["SPAM"],
+      });
+      await archiveEmail("b");
+      expect(await readLabels()).toEqual({
+        a: [label, "UNREAD"],
+        b: ["UNREAD"],
+        c: ["INBOX"],
+        d: ["SPAM"],
+      });
+    },
+  );
+
+  test("an error from gmail is passed on", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ error: { message: "Not found" } }, { status: 404 }),
+    );
+    await expect(archiveEmail("a")).rejects.toThrow(
+      "Gmail request failed (404): Not found",
+    );
+  });
 });

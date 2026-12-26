@@ -30,15 +30,24 @@ interface MessageList {
   nextPageToken?: string;
 }
 
-async function getJson<T>(url: string, token: string): Promise<T> {
+/** Sends a POST if there is a body, otherwise a GET. */
+async function requestJson<T>(
+  url: string,
+  token: string,
+  body?: object,
+): Promise<T> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  if (body) headers["Content-Type"] = "application/json";
   const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
+    method: body ? "POST" : "GET",
+    headers,
+    body: body && JSON.stringify(body),
   });
   if (!response.ok) {
     // The token was rejected, so the next click has to sign in again.
     if (response.status === 401) await forgetToken();
-    const body = await response.json().catch(() => null);
-    const reason = body?.error?.message ?? response.statusText;
+    const answer = await response.json().catch(() => null);
+    const reason = answer?.error?.message ?? response.statusText;
     throw new Error(`Gmail request failed (${response.status}): ${reason}`);
   }
   return response.json();
@@ -54,7 +63,10 @@ async function listMessageIds(query: string, token: string): Promise<string[]> {
       maxResults: "500",
     });
     if (pageToken) params.set("pageToken", pageToken);
-    const page = await getJson<MessageList>(`${MESSAGES_URL}?${params}`, token);
+    const page = await requestJson<MessageList>(
+      `${MESSAGES_URL}?${params}`,
+      token,
+    );
     ids.push(...(page.messages ?? []).map((message) => message.id));
     pageToken = page.nextPageToken;
   } while (pageToken);
@@ -77,7 +89,7 @@ export async function fetchRecentEmails(
   const token = await getToken();
   // TEMPORARY: the same moment without a search, to compare the two.
   const plainList = isTimelineOn()
-    ? getJson<MessageList>(
+    ? requestJson<MessageList>(
         `${MESSAGES_URL}?maxResults=10&includeSpamTrash=true`,
         token,
       ).catch(() => undefined)
@@ -96,11 +108,22 @@ export async function fetchRecentEmails(
     const batch = missing.slice(i, i + BATCH_SIZE);
     const emails = await Promise.all(
       batch.map((id) =>
-        getJson<GmailMessage>(`${MESSAGES_URL}/${id}?format=full`, token),
+        requestJson<GmailMessage>(`${MESSAGES_URL}/${id}?format=full`, token),
       ),
     );
     batch.forEach((id, index) => known.set(id, emails[index]));
     emails.forEach((email) => logReceived(email.id, email.internalDate)); // TEMPORARY
   }
   return ids.map((id) => known.get(id)!);
+}
+
+/**
+ * Takes this one email out of the inbox or spam, which leaves it in All Mail.
+ * Other emails in the same conversation stay where they are.
+ */
+export async function archiveEmail(id: string): Promise<void> {
+  const token = await getToken();
+  await requestJson<GmailMessage>(`${MESSAGES_URL}/${id}/modify`, token, {
+    removeLabelIds: ["INBOX", "SPAM"],
+  });
 }

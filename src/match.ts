@@ -4,6 +4,8 @@ import { COMPANY_GROUPS, PUBLIC_MAILBOXES } from "./companies";
 import type { GmailMessage } from "./gmail";
 
 export interface QueuedCode {
+  /** The email the code came from. */
+  emailId: string;
   sender: Sender;
   /** Text, not a number, so leading zeros are kept. */
   code: string;
@@ -59,11 +61,12 @@ export function queueCodes(
     if (code === undefined) continue;
     if (n !== undefined && !codeMatchesLength(code, n)) continue;
 
+    const emailId = email.id;
     const sender = getSender(email);
     if (isSenderOfSite(pageUrl, sender)) {
-      confirmed.push({ sender, code, confirmed: true });
+      confirmed.push({ emailId, sender, code, confirmed: true });
     } else {
-      unconfirmed.push({ sender, code, confirmed: false });
+      unconfirmed.push({ emailId, sender, code, confirmed: false });
     }
   }
   return [...confirmed, ...unconfirmed];

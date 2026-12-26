@@ -109,6 +109,19 @@ describe("queue", () => {
     expect(queueCodes(emails, PAGE, n).map(({ code }) => code)).toEqual(codes);
   });
 
+  test("each code keeps the id of its own email", () => {
+    const emails = [
+      { ...makeEmail("a@example.com", "Your code: 222222", 2000), id: "x" },
+      { ...makeEmail("a@github.com", "Welcome!", 1500), id: "y" },
+      { ...makeEmail("a@github.com", "Your code: 111111", 1000), id: "z" },
+    ];
+    const queue = queueCodes(emails, PAGE, 6);
+    expect(queue.map(({ code, emailId }) => [code, emailId])).toEqual([
+      ["111111", "z"],
+      ["222222", "x"],
+    ]);
+  });
+
   test("no codes give an empty queue", () => {
     expect(queueCodes([], PAGE, 6)).toEqual([]);
     expect(queueCodes([makeEmail("a@github.com", "Hi")], PAGE, 6)).toEqual([]);

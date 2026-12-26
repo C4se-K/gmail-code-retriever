@@ -10,7 +10,7 @@ import {
   findField,
   type FillReport,
 } from "./fill";
-import { fetchRecentEmails, type GmailMessage } from "./gmail";
+import { archiveEmail, fetchRecentEmails, type GmailMessage } from "./gmail";
 import { getSiteName, queueCodes, type QueuedCode } from "./match";
 import type { Progress } from "./state";
 import type { OpenPage } from "./tab";
@@ -22,6 +22,10 @@ export interface TryResult {
   rejected: string[];
   /** What happened on the page with the last code tried. */
   report?: FillReport;
+}
+
+function getErrorText(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 /** Ends early when the signal is aborted. */
@@ -109,8 +113,8 @@ export async function tryCodes(
 
 /**
  * Searches for codes and tries them on the page, again and again until one is
- * accepted, the time is up or the signal is aborted. Never rejects: errors are
- * part of the progress.
+ * accepted, the time is up or the signal is aborted. Then archives the email
+ * with the accepted code. Never rejects: errors are part of the progress.
  */
 export async function runPipeline(
   page: OpenPage,
@@ -147,6 +151,17 @@ export async function runPipeline(
         update({ report: result.report });
         if (result.accepted) {
           update({ status: `Accepted: ${result.accepted}` });
+          if (signal.aborted) return;
+          // If several emails have this code, the first is the one that was tried.
+          const source = queue.find(({ code }) => code === result.accepted)!;
+          try {
+            await archiveEmail(source.emailId);
+          } catch (cause) {
+            // Caught here, since the code was accepted all the same.
+            update({
+              error: `Could not archive the email: ${getErrorText(cause)}`,
+            });
+          }
           return;
         }
         result.rejected.forEach((code) => rejected.add(code));
@@ -172,7 +187,7 @@ export async function runPipeline(
   } catch (cause) {
     update({
       status: undefined,
-      error: cause instanceof Error ? cause.message : String(cause),
+      error: getErrorText(cause),
     });
   }
 }

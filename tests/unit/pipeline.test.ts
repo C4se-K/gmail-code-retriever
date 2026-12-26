@@ -11,7 +11,11 @@ import {
   findField,
   type FillReport,
 } from "../../src/fill";
-import { fetchRecentEmails, type GmailMessage } from "../../src/gmail";
+import {
+  archiveEmail,
+  fetchRecentEmails,
+  type GmailMessage,
+} from "../../src/gmail";
 import { findCodes, runPipeline, tryCodes } from "../../src/pipeline";
 import type { Progress } from "../../src/state";
 
@@ -20,7 +24,10 @@ vi.mock("../../src/fill", () => ({
   fillCode: vi.fn(),
   findField: vi.fn(),
 }));
-vi.mock("../../src/gmail", () => ({ fetchRecentEmails: vi.fn() }));
+vi.mock("../../src/gmail", () => ({
+  archiveEmail: vi.fn(),
+  fetchRecentEmails: vi.fn(),
+}));
 
 const TAB_ID = 7;
 const FIELD: FillReport = {
@@ -40,7 +47,7 @@ const NO_FIELD: FillReport = {
 
 function email(from: string, code: string, date = 0): GmailMessage {
   return {
-    id: code,
+    id: `email-${code}-${date}`,
     threadId: code,
     snippet: "",
     internalDate: String(date),
@@ -69,6 +76,7 @@ beforeEach(() => {
   vi.mocked(fillCode).mockReset().mockResolvedValue(FILLED);
   vi.mocked(findField).mockReset().mockResolvedValue(FIELD);
   vi.mocked(fetchRecentEmails).mockReset();
+  vi.mocked(archiveEmail).mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -317,6 +325,70 @@ describe("a whole run", () => {
     controller.abort();
     await run;
     expect(triedCodes()).toEqual(["222222"]);
+  });
+
+  test("only the email with the accepted code is archived", async () => {
+    serve([
+      email("a@example.com", "222222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    vi.mocked(findField)
+      .mockResolvedValueOnce(FIELD)
+      .mockResolvedValueOnce(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(vi.mocked(archiveEmail).mock.calls).toEqual([["email-111111-1000"]]);
+  });
+
+  test("if two emails have the accepted code, only the first is archived", async () => {
+    // The newest comes from another sender, so it is second in the queue.
+    serve([
+      email("a@example.org", "111111", 3000),
+      email("a@example.com", "111111", 2000),
+    ]);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(vi.mocked(archiveEmail).mock.calls).toEqual([["email-111111-2000"]]);
+  });
+
+  test("nothing is archived when no code is accepted", async () => {
+    serve([email("a@example.com", "111111")]);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["111111"]);
+    expect(archiveEmail).not.toHaveBeenCalled();
+  });
+
+  test("nothing is archived when it is stopped before that", async () => {
+    serve([email("a@example.com", "111111")]);
+    // Stopped at the last moment, while the page is looked at again.
+    vi.mocked(findField).mockImplementation(async () => {
+      controller.abort();
+      return NO_FIELD;
+    });
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(findField).toHaveBeenCalledOnce();
+    expect(archiveEmail).not.toHaveBeenCalled();
+  });
+
+  test("a failed archiving is shown next to the accepted code", async () => {
+    serve([email("a@example.com", "111111")]);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    vi.mocked(archiveEmail).mockRejectedValue(new Error("No connection"));
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(archiveEmail).toHaveBeenCalledOnce();
+    expect(updates.at(-1)).toMatchObject({
+      status: "Accepted: 111111",
+      error: "Could not archive the email: No connection",
+    });
   });
 
   test("an error ends the run and is shown", async () => {
