@@ -380,3 +380,44 @@
 - Context: `src/sender.ts`, `DEMO_ORIGIN` in `src/config.ts`.
 - Why: A malicious site could name another service as the sender and be handed its code (inferred).
 - Rejected: No alternatives were discussed.
+
+## D-048
+- Decision: A sender is confirmed if its domain is the page's own domain, a subdomain of it (or the other way round), or belongs to the same company. Lookalikes such as `notgithub.com` must not match.
+- I said: "make sure it does not falsely match something that is wrong, such as notgithub."
+- Intent: "given an url that the extension can see, for the webpage its invoked on, it can effectively find the email that is associated to the domain, which sent the code."
+- Context: `src/match.ts`, a new function that compares the page's URL with the senders. The plan I approved uses the public suffix list through the `tldts` library, and never confirms public mailboxes such as `@gmail.com`.
+- Why: On real sites the sender's exact address isn't known (inferred).
+- Rejected: No alternatives were discussed.
+
+## D-049
+- Decision: Codes from other senders are kept too, marked as not confirmed. Confirmed codes come first, and each group is newest first.
+- I said: "at the end, sort the list so the confirmed ones run first."
+- Intent: Still find the code when the connection to the website is unclear.
+- Context: `src/match.ts`. I asked whether to use two lists or one with a mark. The plan I approved fills two lists in one pass and returns them joined, with the mark kept.
+- Why: Few emails are expected, so every one of them can be scanned for a code.
+- Rejected: One list that is sorted at the end, because joining two lists needs no second sort.
+
+## D-050
+- Decision: Which domains belong to the same company is a short list kept by hand in the repo.
+- I said: Picked "Small list by hand" from the options offered.
+- Intent: Confirm codes sent by a parent company, such as Google for YouTube.
+- Context: `src/companies.ts`.
+- Why: not stated.
+- Rejected: DuckDuckGo's list (10 MB, no commercial use) and Apple's list (no entry for Google or Microsoft); reasons inferred from the options.
+
+## D-051
+- Decision: The new function is not connected to the pipeline or the popup yet.
+- I said: "for now, do not hook anything up to this."
+- Intent: Build and test the matching on its own first (inferred).
+- Context: `src/match.ts`.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-052
+- Decision: Unconfirmed codes are autofilled too, after the confirmed ones. The new matching stays unconnected for now, so this applies once it is hooked up.
+- I said: "unconfirmed codes should still be autofilled" and "if there are only unlikely, there is a good chance that it is the correct one."
+- You had: Suggested only showing unconfirmed codes for copying, because a fake site could trigger a login elsewhere and be handed that code.
+- Intent: Still get verified when no sender matches the website (inferred).
+- Context: `src/match.ts`, how the queue from D-049 is used later. I picked "Only log the decision" over connecting it now.
+- Why: The more likely codes are tried first, so if only unlikely ones are left, one of them is probably right.
+- Rejected: Only showing unconfirmed codes for copying, because the code is probably the right one even without a match (inferred).

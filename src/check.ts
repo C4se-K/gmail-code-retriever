@@ -59,7 +59,7 @@ function htmlToText(html: string): string {
     .replace(/&#?\w+;/g, " ");
 }
 
-function findCode(email: GmailMessage): string | undefined {
+export function findCode(email: GmailMessage): string | undefined {
   const texts = [
     ...getBodies(email.payload, "text/plain"),
     ...getBodies(email.payload, "text/html").map(htmlToText),
