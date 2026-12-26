@@ -104,3 +104,95 @@
 - Context: Pipeline steps 4 and 5, `src/check.ts`, called from `src/popup.tsx`.
 - Why: not stated.
 - Rejected: not stated.
+
+## D-014
+- Decision: Sample emails keep only From, Subject, Date and the plain-text body (HTML only if there is no plain text). The sender's domain and the code stay unchanged. My email address, name and all links are replaced with placeholders.
+- I said: "clean up the sample emails in tests/fixtures/emails/." and "do not change the verification code."
+- Intent: Have realistic samples without personal data in the repo (inferred).
+- Context: Preparing the sample emails in `tests/fixtures/emails/`, before any tests exist.
+- Why: The matching step will need the sender's domain and the code to be real (inferred).
+- Rejected: not stated.
+
+## D-015
+- Decision: Sample emails also keep MIME-Version, Content-Type and Content-Transfer-Encoding when the body can't be read correctly without them.
+- I said: Picked "Keep where needed" from the options offered.
+- Intent: Keep the samples readable as valid emails (inferred).
+- Context: Two of the three samples have encoded bodies, and one of those is HTML only.
+- Why: Without them a parser reads the HTML as plain text and may garble special characters (inferred).
+- Rejected: Strictly three headers; reason not stated.
+
+## D-016
+- Decision: My username in a sample email counts as my name and is replaced with Test User.
+- I said: Picked "Replace with Test User" from the options offered.
+- Intent: Keep anything that identifies me out of the samples (inferred).
+- Context: The greeting in `test_email_1.eml`.
+- Why: The username identifies me (inferred).
+- Rejected: Keeping the username; reason not stated.
+
+## D-017
+- Decision: Sample emails must represent what the fetcher receives, so they are real Gmail API responses with the personal data replaced. Reverses D-014 on the format, the removed headers and the removed HTML, and reverses D-015.
+- I said: "they need to be good representations of what the fetcher actually recieves." Then picked "Real Gmail responses" from the options offered.
+- You had: Reduced the samples to `.eml` files with a few headers and one body part.
+- Intent: Have samples that show what the checker will see.
+- Context: Reviewing the cleaned files in `tests/fixtures/emails/`.
+- Why: Samples that are simpler than real mail would hide problems in the matching (inferred).
+- Rejected: Converting the original `.eml` files, because the snippet, labels and ids would be approximations (inferred).
+
+## D-018
+- Decision: Links in sample emails keep their domain and length, with the letters and digits in them scrambled. Reverses D-014 on links.
+- I said: Picked "Keep shape, scramble IDs" from the options offered.
+- You had: Replaced every link with `https://example.com`.
+- Intent: Keep code-like numbers inside links, as in real mail (inferred).
+- Context: The Nike sample, where many 4 to 8 digit numbers sit inside links.
+- Why: The checker has to cope with those numbers (inferred).
+- Rejected: Keeping `https://example.com`, because it makes the samples easier than real mail (inferred).
+
+## D-019
+- Decision: Restore the original sample emails in full. Reverses D-014 and D-016, and puts the replacement samples from D-017 and D-018 on hold.
+- I said: "why are the emails still broken. you reduced them and failed to restore them."
+- You had: Left the reduced files in place and asked me to export the emails from Gmail by hand.
+- Intent: Have the complete emails back as samples.
+- Context: `tests/fixtures/emails/`, after the cleanup had removed most headers and the HTML parts.
+- Why: The samples have to represent what the fetcher receives, and the reduced ones didn't (inferred).
+- Rejected: Exporting the emails by hand first; reason not stated.
+
+## D-020
+- Decision: Sensitive values in the sample emails (names, addresses, IP addresses, ids, signatures, tracking links) are replaced in place with random ones, and nothing is removed. Reinstates D-016 and D-018, which D-019 had reversed or put on hold.
+- I said: "all specifying infomration that can locate names, ip, senstiive infomration are filtered out or replaced with something random."
+- You had: Restored the original emails without filtering anything.
+- Intent: Have samples that are complete and realistic but contain nothing that identifies me.
+- Context: `tests/fixtures/emails/`, after the originals were restored.
+- Why: The samples will be kept in the repo (inferred).
+- Rejected: not stated.
+
+## D-021
+- Decision: The sender domain, code length and expected code of each sample email are saved in a file next to the emails, with no script to print them.
+- I said: "that is enough. just save it to the same directory as the emails thesmelves for future reference."
+- Intent: Look the expected values up later.
+- Context: `tests/fixtures/emails/expected.json`, after the values were printed once.
+- Why: "for future reference".
+- Rejected: A repeatable command that prints them; printing them once was enough.
+
+## D-022
+- Decision: `check` goes through every received email, keeps the sender's email and domain for later use, and tries to find a code in it. The sender and the found code are displayed.
+- I said: "make the checker be able to iterate over all of the received emails and check for their values."
+- Intent: Get from a list of emails to a found code (inferred).
+- Context: Pipeline steps 4 and 5, `src/check.ts`, after the sample emails were confirmed to contain readable codes.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-023
+- Decision: The check of the sender against the input domain and the check of the code's length against `n` are stubs that always pass for now.
+- I said: "for now, do nothing, and let the check succeed automatically." and "let it pass for now."
+- Intent: Put the checks in place before writing their logic (inferred).
+- Context: `src/check.ts`, same step as D-022.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-024
+- Decision: The popup scans the last 3 days of email instead of 1. Replaces the 1-day timespan from D-009.
+- I said: "change the scan range to 3 days."
+- Intent: Try the checker on more emails (inferred).
+- Context: `src/popup.tsx`, testing the code search on the real mailbox.
+- Why: not stated.
+- Rejected: not stated.

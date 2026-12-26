@@ -428,3 +428,4 @@ FodyWeavers.xsd
 
 # Extension build output
 dist/
+tests/fixtures/emails/
