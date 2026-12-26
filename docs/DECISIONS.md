@@ -236,3 +236,59 @@
 - Context: `src/popup.tsx`.
 - Why: not stated.
 - Rejected: Keeping the scan below the paste box; reason not stated.
+
+## D-030
+- Decision: Lock in what is built so far with automated tests, run with one command. App code isn't changed to make a test pass. A bug that a test reveals is reported and left.
+- I said: "build tests only. do not change app code to make a test pass. if a test reveals a bug, report it and leave it."
+- Intent: "every later change can be checked in one command instead of by hand."
+- Context: After the check, the Gmail fetch, the sign-in and the page fill were built and tested once by hand. New `tests/unit/`.
+- Why: Keep fixes a separate, deliberate step (inferred).
+- Rejected: Fixing bugs as the tests find them; reason not stated.
+
+## D-031
+- Decision: Use Vitest, with plain Vitest mocks for the Chrome APIs. No Chrome-mocking library without asking.
+- I said: "use vitest, since the project already builds with vite." and "use plain vitest mocks for the chrome apis."
+- Intent: Keep the test setup small (inferred).
+- Context: Setting up the tests.
+- Why: The project already builds with Vite.
+- Rejected: A Chrome-mocking library; reason not stated.
+
+## D-032
+- Decision: Tests run on a fresh clone. Tests that need the real sample emails skip with a clear message when the samples are missing. Made-up emails without personal data are committed in `tests/fixtures/synthetic/` and always run.
+- I said: "tests must run on a fresh clone."
+- Intent: Have useful tests without committing real email (inferred).
+- Context: The real samples in `tests/fixtures/emails/` are gitignored.
+- Why: "no real email content or personal data in any committed file."
+- Rejected: Failing when the samples are missing.
+
+## D-033
+- Decision: The known limitations of the code search are written as tests marked expected-to-fail: codes with letters, split codes, emails that never say "code", non-English emails, and "zip code 94107" taken as a code.
+- I said: "so they document the gaps without breaking the run"
+- Intent: Document the gaps without breaking the run.
+- Context: `tests/unit/check.test.ts`.
+- Why: They are known gaps, not new bugs (inferred).
+- Rejected: not stated.
+
+## D-034
+- Decision: Checks that only I can do in Brave are kept as a checklist in `docs/TESTING.md`, each with an empty result column.
+- I said: "for the checks only i can do in brave"
+- Intent: Keep track of what the automated tests can't cover (inferred).
+- Context: Same step as D-030.
+- Why: They need my browser, my mailbox or a real site (inferred).
+- Rejected: not stated.
+
+## D-035
+- Decision: No CI, Playwright or coverage tools for now.
+- I said: "don't add ci, playwright or coverage tools. i'll decide on those later."
+- Intent: Keep this step to the tests themselves (inferred).
+- Context: Same step as D-030.
+- Why: not stated.
+- Rejected: Adding them now.
+
+## D-036
+- Decision: The missing clear error for a blank client ID stays unfixed for now, as an expected-to-fail test marked as a bug.
+- I said: Approved the plan that proposed this.
+- Intent: Keep `npm test` green while the bug stays visible (inferred).
+- Context: `src/background.ts` has no check for a blank client ID. `tests/unit/background.test.ts`.
+- Why: Bugs are reported and left, see D-030.
+- Rejected: No alternatives were discussed.
