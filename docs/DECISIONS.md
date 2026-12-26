@@ -480,3 +480,20 @@
 - Context: `src/pipeline.ts`, `POLL_INTERVAL_MS` and `POLL_DURATION_MS` in `src/config.ts`.
 - Why: not stated.
 - Rejected: Growing pauses, a limit of 10 or 60 seconds, and stopping after one search; reasons not stated.
+
+## D-060
+- Decision: The check of the code's length is real: a code whose length isn't `n` is skipped. Replaces the length stub from D-023.
+- I said: "simply complete that function by just checking whether the code len == n. if it fails, skip that code."
+- Intent: Not try numbers that can't be the code (inferred).
+- Context: `codeMatchesLength` in `src/check.ts`. The fake `n` of 6 in `src/pipeline.ts` is replaced by the number of boxes on the page.
+- Why: not stated.
+- Rejected: No alternatives were discussed.
+
+## D-061
+- Decision: The length check only runs for split inputs. For a single input it doesn't run, and codes of any length are tried.
+- I said: "then im fine with just not running that funciton for the case of single inputs."
+- You had: Planned to find `n` for single inputs from the text by the field, `pattern`, the placeholder and `maxlength`, which I had picked first.
+- Intent: Leave out work that rarely changes the result (inferred).
+- Context: How to find `n`, after I asked how likely it is to really matter.
+- Why: It rarely matters, and a wrong `n` would skip the right code (inferred).
+- Rejected: Finding `n` from the four clues, for the reason above. Assuming 6 when `n` is unknown, because it would skip codes of other lengths (inferred).

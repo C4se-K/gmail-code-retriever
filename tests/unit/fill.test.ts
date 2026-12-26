@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { fillCode, findField } from "../../src/fill";
+import { countSplitBoxes, fillCode, findField } from "../../src/fill";
 import { DEMO_BODY, stubTab, TAB_ID } from "../helpers/page";
 
 function text(id: string): string {
@@ -83,4 +83,43 @@ test("an accepted code leaves no field behind, a wrong one does", async () => {
   expect((await findField(TAB_ID, code)).input).toBe("split");
   await fillCode(TAB_ID, code);
   expect((await findField(TAB_ID, code)).input).toBeUndefined();
+});
+
+describe("counting the split boxes", () => {
+  const box = '<span><input type="text" maxlength="1"></span>';
+
+  test.each([
+    ["split", 6],
+    ["single", undefined],
+  ])("demo page, %s", async (layout, n) => {
+    for (const hints of ["on", "off"]) {
+      generateCode({ layout, hints, submit: "button" });
+      expect(await countSplitBoxes(TAB_ID)).toBe(n);
+    }
+  });
+
+  test.each([
+    ["4 boxes", box.repeat(4), 4],
+    ["8 boxes", box.repeat(8), 8],
+    ["3 + 3 boxes", `<div>${box.repeat(3)}</div>-<div>${box.repeat(3)}</div>`, 6],
+    ["a lone box elsewhere", `<div>${box.repeat(6)}</div><div>${box}</div>`, 6],
+    ["too few boxes", box.repeat(3), undefined],
+    ["too many boxes", box.repeat(9), undefined],
+    ["no fields", "", undefined],
+  ])("%s", async (_title, html, n) => {
+    document.body.innerHTML = `<form>${html}</form>`;
+    expect(await countSplitBoxes(TAB_ID)).toBe(n);
+  });
+
+  test("nothing is typed or clicked", async () => {
+    generateCode({ layout: "split", hints: "on", submit: "button" });
+    const clicked = vi.fn();
+    document.addEventListener("click", clicked);
+    await countSplitBoxes(TAB_ID);
+    document.removeEventListener("click", clicked);
+    expect(clicked).not.toHaveBeenCalled();
+    const inputs = document.querySelectorAll<HTMLInputElement>("#form input");
+    expect([...inputs].map((input) => input.value).join("")).toBe("");
+    expect(text("result")).toBe("");
+  });
 });

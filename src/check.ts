@@ -68,7 +68,7 @@ export function findCode(email: GmailMessage): string | undefined {
   return undefined;
 }
 
-/** Stub: will check that the code has `n` digits. Always passes. */
+/** Whether the code has `n` digits. */
 export function codeMatchesLength(code: string, n: number): boolean {
-  return true;
+  return code.length === n;
 }

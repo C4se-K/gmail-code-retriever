@@ -5,12 +5,21 @@ import {
   SCAN_RANGE_SECONDS,
   SUBMIT_WAIT_MS,
 } from "../../src/config";
-import { fillCode, findField, type FillReport } from "../../src/fill";
+import {
+  countSplitBoxes,
+  fillCode,
+  findField,
+  type FillReport,
+} from "../../src/fill";
 import { fetchRecentEmails, type GmailMessage } from "../../src/gmail";
 import { findCodes, runPipeline, tryCodes } from "../../src/pipeline";
 import type { Progress } from "../../src/state";
 
-vi.mock("../../src/fill", () => ({ fillCode: vi.fn(), findField: vi.fn() }));
+vi.mock("../../src/fill", () => ({
+  countSplitBoxes: vi.fn(),
+  fillCode: vi.fn(),
+  findField: vi.fn(),
+}));
 vi.mock("../../src/gmail", () => ({ fetchRecentEmails: vi.fn() }));
 
 const TAB_ID = 7;
@@ -56,6 +65,7 @@ function triedCodes(): string[] {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.mocked(countSplitBoxes).mockReset().mockResolvedValue(undefined);
   vi.mocked(fillCode).mockReset().mockResolvedValue(FILLED);
   vi.mocked(findField).mockReset().mockResolvedValue(FIELD);
   vi.mocked(fetchRecentEmails).mockReset();
@@ -69,7 +79,7 @@ test("the last 10 minutes are searched, the page's domain first", async () => {
     email("b@example.org", "222222", 2000),
   ]);
 
-  const results = await findCodes("https://login.example.com/");
+  const results = await findCodes("https://login.example.com/", 6);
   expect(results.map((result) => result.code)).toEqual([
     "111111",
     "222222",
@@ -235,6 +245,54 @@ describe("a whole run", () => {
     await run;
     expect(triedCodes()).toEqual(["111111", "111111"]);
     expect(updates.at(-1)?.status).toBe("Accepted: 111111");
+  });
+
+  test("a code that doesn't fit the split boxes is never filled", async () => {
+    vi.mocked(countSplitBoxes).mockResolvedValue(6);
+    serve([
+      email("a@example.com", "2222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(countSplitBoxes).toHaveBeenCalledWith(TAB_ID);
+    expect(triedCodes()).toEqual(["111111"]);
+    expect(updates.at(-1)?.codes).toEqual(["111111"]);
+  });
+
+  test("codes of any length are tried without split boxes", async () => {
+    serve([
+      email("a@example.com", "2222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["2222", "111111"]);
+  });
+
+  test("the boxes are counted again for every search", async () => {
+    vi.mocked(countSplitBoxes)
+      .mockResolvedValueOnce(4)
+      .mockResolvedValue(6);
+    serve([email("a@example.com", "111111")]);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(searches).toHaveLength(2);
+    expect(updates.at(-1)?.status).toBe("Accepted: 111111");
+  });
+
+  test("a page that can't be counted doesn't end the run", async () => {
+    vi.mocked(countSplitBoxes).mockRejectedValue(new Error("Cannot access page"));
+    serve([], [email("a@example.com", "2222")]);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(updates.at(-1)?.status).toBe("Accepted: 2222");
   });
 
   test("stopping between checks ends it without another update", async () => {

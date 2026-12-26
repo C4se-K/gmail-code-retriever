@@ -96,6 +96,19 @@ describe("queue", () => {
     expect(emails).toEqual(before);
   });
 
+  test.each([
+    ["only codes with n digits are kept", 6, ["012345"]],
+    ["a leading zero counts as a digit", 4, ["0123"]],
+    ["all codes are kept when n is unknown", undefined, ["12345678", "0123", "012345"]],
+  ])("%s", (_title, n, codes) => {
+    const emails = [
+      makeEmail("a@github.com", "Your code: 012345", 1000),
+      makeEmail("a@github.com", "Your code: 0123", 2000),
+      makeEmail("a@github.com", "Your code: 12345678", 3000),
+    ];
+    expect(queueCodes(emails, PAGE, n).map(({ code }) => code)).toEqual(codes);
+  });
+
   test("no codes give an empty queue", () => {
     expect(queueCodes([], PAGE, 6)).toEqual([]);
     expect(queueCodes([makeEmail("a@github.com", "Hi")], PAGE, 6)).toEqual([]);

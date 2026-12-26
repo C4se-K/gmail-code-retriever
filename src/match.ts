@@ -41,13 +41,13 @@ export function isSenderOfSite(pageUrl: string, sender: Sender): boolean {
 
 /**
  * Lists every code in the emails. Codes whose sender belongs to the website
- * come first, and both groups are newest first. `n` is the expected code
- * length.
+ * come first, and both groups are newest first. Codes that don't have
+ * `n` digits are skipped, unless `n` is unknown.
  */
 export function queueCodes(
   emails: GmailMessage[],
   pageUrl: string,
-  n: number,
+  n: number | undefined,
 ): QueuedCode[] {
   const newestFirst = [...emails].sort(
     (a, b) => Number(b.internalDate) - Number(a.internalDate),
@@ -56,7 +56,8 @@ export function queueCodes(
   const unconfirmed: QueuedCode[] = [];
   for (const email of newestFirst) {
     const code = findCode(email);
-    if (code === undefined || !codeMatchesLength(code, n)) continue;
+    if (code === undefined) continue;
+    if (n !== undefined && !codeMatchesLength(code, n)) continue;
 
     const sender = getSender(email);
     if (isSenderOfSite(pageUrl, sender)) {

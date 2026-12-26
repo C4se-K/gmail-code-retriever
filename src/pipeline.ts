@@ -4,14 +4,16 @@ import {
   SCAN_RANGE_SECONDS,
   SUBMIT_WAIT_MS,
 } from "./config";
-import { fillCode, findField, type FillReport } from "./fill";
+import {
+  countSplitBoxes,
+  fillCode,
+  findField,
+  type FillReport,
+} from "./fill";
 import { fetchRecentEmails, type GmailMessage } from "./gmail";
 import { getSiteName, queueCodes, type QueuedCode } from "./match";
 import type { Progress } from "./state";
 import type { OpenPage } from "./tab";
-
-/** Fake value, until the real one is read from the page. */
-const TEST_CODE_LENGTH = 6;
 
 export interface TryResult {
   /** Undefined if no code worked. */
@@ -38,15 +40,26 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Recent codes in the order to try them on this page. `known` keeps the emails
- * between searches.
+ * Recent codes in the order to try them on this page. `n` is the code length,
+ * if known. `known` keeps the emails between searches.
  */
 export async function findCodes(
   pageUrl: string,
+  n: number | undefined,
   known?: Map<string, GmailMessage>,
 ): Promise<QueuedCode[]> {
   const emails = await fetchRecentEmails(SCAN_RANGE_SECONDS, known);
-  return queueCodes(emails, pageUrl, TEST_CODE_LENGTH);
+  return queueCodes(emails, pageUrl, n);
+}
+
+/** The code length the page asks for, or undefined if it can't be told. */
+async function readCodeLength(tabId: number): Promise<number | undefined> {
+  try {
+    return await countSplitBoxes(tabId);
+  } catch {
+    // The search goes on. If there is a code, filling it reports the error.
+    return undefined;
+  }
 }
 
 /** Whether the page still asks for a code in the field that was just filled. */
@@ -118,7 +131,10 @@ export async function runPipeline(
     update({ status: "Searching emails…" });
     while (true) {
       const startedAt = Date.now();
-      const codes = (await findCodes(page.url, known)).map(({ code }) => code);
+      // Read every time, since the boxes may appear after the click.
+      const n = await readCodeLength(page.tabId);
+      const queue = await findCodes(page.url, n, known);
+      const codes = queue.map(({ code }) => code);
       if (signal.aborted) return;
       // Set after the first search, so signing in doesn't use up the time.
       deadline ??= Date.now() + POLL_DURATION_MS;

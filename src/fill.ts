@@ -14,10 +14,14 @@ export interface FillReport {
 
 /**
  * Finds the code field on the page, fills it and clicks verify. With `fill`
- * off, it only reports what it found. Runs inside the page, so it can't use
- * anything defined outside its own body.
+ * off, it only reports what it found. Without a code, it only counts the split
+ * boxes. Runs inside the page, so it can't use anything defined outside its own
+ * body.
  */
-async function fillPage(code: string, fill: boolean): Promise<FillReport> {
+async function fillPage(
+  code: string | null,
+  fill: boolean,
+): Promise<FillReport> {
   const TEXT_TYPES = ["text", "tel", "number", "password"];
   const CODE_HINT =
     /one-time-code|\b(otp|totp|2fa|mfa|passcode)\b|verif|(?<!(zip|postal|country|area|promo|discount|coupon|referral|invite)[\W_]?)code\b/i;
@@ -48,16 +52,23 @@ async function fillPage(code: string, fill: boolean): Promise<FillReport> {
     );
   }
 
-  /** One-character boxes that belong together, one for each digit. */
-  function findSplit(inputs: HTMLInputElement[]): HTMLInputElement[] {
+  /**
+   * One-character boxes that belong together, one for each digit. Takes the
+   * closest group with `min` to `max` boxes.
+   */
+  function findSplit(
+    inputs: HTMLInputElement[],
+    min: number,
+    max: number,
+  ): HTMLInputElement[] {
     const boxes = inputs.filter((input) => input.maxLength === 1);
     for (const box of boxes) {
       // Goes outwards, since each box may have a wrapper of its own.
       let parent = box.parentElement;
       while (parent) {
         const group = boxes.filter((other) => parent!.contains(other));
-        if (group.length === code.length) return group;
-        if (group.length > code.length) break;
+        if (group.length > max) break;
+        if (group.length >= min) return group;
         parent = parent.parentElement;
       }
     }
@@ -66,9 +77,10 @@ async function fillPage(code: string, fill: boolean): Promise<FillReport> {
 
   function findSingle(
     inputs: HTMLInputElement[],
+    length: number,
   ): HTMLInputElement | undefined {
     const candidates = inputs.filter(
-      (input) => input.maxLength === -1 || input.maxLength >= code.length,
+      (input) => input.maxLength === -1 || input.maxLength >= length,
     );
     const hinted = candidates.filter(hasHints);
     if (hinted.length > 0) {
@@ -78,7 +90,7 @@ async function fillPage(code: string, fill: boolean): Promise<FillReport> {
       );
     }
     const sameLength = candidates.filter(
-      (input) => input.maxLength === code.length,
+      (input) => input.maxLength === length,
     );
     if (sameLength.length === 1) return sameLength[0];
     // A lone password box is a login, not a code.
@@ -148,8 +160,15 @@ async function fillPage(code: string, fill: boolean): Promise<FillReport> {
       !input.readOnly &&
       isVisible(input),
   );
-  const split = findSplit(inputs);
-  const single = split.length > 0 ? undefined : findSingle(inputs);
+  if (code === null) {
+    // The lengths a code can have, as in check.ts.
+    const boxes = findSplit(inputs, 4, 8).length;
+    return { boxes, hints: false, filled: false, clicked: false };
+  }
+
+  const split = findSplit(inputs, code.length, code.length);
+  const single =
+    split.length > 0 ? undefined : findSingle(inputs, code.length);
   const fields = single ? [single] : split;
   if (fields.length === 0) {
     return { boxes: 0, hints: false, filled: false, clicked: false };
@@ -184,7 +203,7 @@ async function fillPage(code: string, fill: boolean): Promise<FillReport> {
 
 async function runFillPage(
   tabId: number,
-  code: string,
+  code: string | null,
   fill: boolean,
 ): Promise<FillReport> {
   const report = await runInTab(tabId, fillPage, [code, fill]);
@@ -200,4 +219,15 @@ export function fillCode(tabId: number, code: string): Promise<FillReport> {
 /** Reports the field this code would go into, without touching the page. */
 export function findField(tabId: number, code: string): Promise<FillReport> {
   return runFillPage(tabId, code, false);
+}
+
+/**
+ * How many one-character boxes the page has for the code, which is the code's
+ * length. Undefined if there are none, as with a single input.
+ */
+export async function countSplitBoxes(
+  tabId: number,
+): Promise<number | undefined> {
+  const { boxes } = await runFillPage(tabId, null, false);
+  return boxes > 0 ? boxes : undefined;
 }
