@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { fillCode } from "../../src/fill";
+import { fillCode, findField } from "../../src/fill";
 
 /** Without the script tag, which can't load here. The tests import it. */
 const DEMO_BODY = readFileSync(
@@ -84,3 +84,24 @@ describe.each(combinations)(
     });
   },
 );
+
+test("findField reports the field without typing or clicking", async () => {
+  const code = generateCode({ layout: "single", hints: "on", submit: "button" });
+  const report = await findField(code);
+  expect(report).toMatchObject({
+    input: "single",
+    button: "Verify",
+    filled: false,
+    clicked: false,
+  });
+  expect(document.querySelector<HTMLInputElement>("#form input")!.value).toBe("");
+  expect(text("result")).toBe("");
+});
+
+test("an accepted code leaves no field behind, a wrong one does", async () => {
+  const code = generateCode({ layout: "split", hints: "off", submit: "auto" });
+  await fillCode(code === "000000" ? "111111" : "000000");
+  expect((await findField(code)).input).toBe("split");
+  await fillCode(code);
+  expect((await findField(code)).input).toBeUndefined();
+});

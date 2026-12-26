@@ -1,6 +1,12 @@
 /** Extra seconds to look back, to allow for time variation. */
 export const TIME_OFFSET_SECONDS = 10;
 
+/** How far back to look for emails with a code. */
+export const SCAN_RANGE_SECONDS = 10 * 60;
+
+/** How long a site gets to respond to a code before it counts as failed. */
+export const SUBMIT_WAIT_MS = 2000;
+
 /** Google "Web application" OAuth client. Not a secret. */
 export const GOOGLE_CLIENT_ID =
   "570334962048-fnv52gkt0pkjjhjmd2b2k4lkh23qqt5f.apps.googleusercontent.com";

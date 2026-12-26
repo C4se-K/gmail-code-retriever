@@ -292,3 +292,59 @@
 - Context: `src/background.ts` has no check for a blank client ID. `tests/unit/background.test.ts`.
 - Why: Bugs are reported and left, see D-030.
 - Rejected: No alternatives were discussed.
+
+## D-037
+- Decision: The fetch looks back 10 minutes. Replaces the 3 days from D-024 and ends the pause of the scan from D-029.
+- I said: "make the fetch range 10 minutes instead."
+- Intent: Connect the fetch and check functions back into the pipeline.
+- Context: `src/config.ts` and `src/pipeline.ts`, after the autofill was tested with pasted codes.
+- Why: Only recent emails can hold the code that was just requested (inferred).
+- Rejected: not stated.
+
+## D-038
+- Decision: An email is skipped unless its sender address exactly matches the input email. Replaces the sender stub from D-023, which was going to compare the domain.
+- I said: "if the sender email does not exactly match the input email, it will pass over the email."
+- Intent: Only read codes from the expected sender (inferred).
+- Context: `src/check.ts`, the sender check.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-039
+- Decision: Every code found in a matching email goes into a list. The newest is used first, and the older ones only if it fails.
+- I said: "the newest email is to be read first, and if it fails, resort to the older emails."
+- Intent: Still get verified when the newest code is not the right one (inferred).
+- Context: `src/check.ts` builds the list, `src/pipeline.ts` goes through it.
+- Why: The newest email is most likely to hold the valid code (inferred).
+- Rejected: not stated.
+
+## D-040
+- Decision: The sender's address is typed into the popup, and the scan starts on a button press.
+- I said: Picked "Type it in the popup" from the options offered.
+- Intent: Supply the input email for the exact match in D-038.
+- Context: `src/popup.tsx`.
+- Why: not stated.
+- Rejected: A fixed test value in the config, and matching the page's domain instead; reasons not stated.
+
+## D-041
+- Decision: This step also fills the codes into the page and tries them one by one.
+- I said: Picked "Fill and try each code" from the options offered.
+- Intent: Have the pipeline work from email to verified page (inferred).
+- Context: `src/pipeline.ts`, how far to go with the list from D-039.
+- Why: not stated.
+- Rejected: Only building and showing the list; reason not stated.
+
+## D-042
+- Decision: A code has failed if the page still shows a code field about 2 seconds after submitting.
+- I said: Picked "Code field still there" from the options offered.
+- Intent: Notice when the site rejects a code (inferred).
+- Context: `src/pipeline.ts`. The demo page now removes its fields once a code is accepted, so that it fits this rule.
+- Why: Clicking verify says nothing about whether the site accepted the code (inferred).
+- Rejected: Counting only a failed fill or click, because a rejected code goes unnoticed (inferred).
+
+## D-043
+- Decision: The box for pasting a code by hand stays, below the email scan.
+- I said: Picked "Keep it below" from the options offered.
+- Intent: Keep a way to test the filling, and a fallback (inferred).
+- Context: `src/popup.tsx`.
+- Why: not stated.
+- Rejected: Removing it; reason not stated.

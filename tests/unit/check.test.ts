@@ -1,17 +1,20 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { check, type CheckResult } from "../../src/check";
+import { check, getSender } from "../../src/check";
+import type { GmailMessage } from "../../src/gmail";
 import { readEml } from "../helpers/eml";
 
 const FIXTURES = join(import.meta.dirname, "../fixtures");
 const SAMPLES = join(FIXTURES, "emails");
 const EXPECTED = join(SAMPLES, "expected.json");
 
-function checkFile(path: string): CheckResult {
-  const results = check([readEml(path)], 6, "https://example.com");
-  expect(results).toHaveLength(1);
-  return results[0];
+/** The code found in an email when its own sender is the expected one. */
+function findCodeIn(path: string): string | undefined {
+  const email = readEml(path);
+  const { email: address } = getSender(email);
+  expect(address).toContain("@");
+  return check([email], 6, address)[0]?.code;
 }
 
 function syntheticPath(name: string): string {
@@ -46,7 +49,7 @@ describe("real sample emails", () => {
     }
 
     test.skipIf(missing)(`${file}: sender email and domain`, () => {
-      const { sender } = checkFile(path);
+      const sender = getSender(readEml(path));
       const from = readFileSync(path, "latin1").match(
         /^From:.*(?:\r?\n[ \t].*)*/im,
       )?.[0];
@@ -58,7 +61,7 @@ describe("real sample emails", () => {
     });
 
     test.skipIf(missing)(`${file}: code`, () => {
-      expect(checkFile(path).code).toBe(code);
+      expect(findCodeIn(path)).toBe(code);
     });
   }
 });
@@ -73,7 +76,7 @@ describe("synthetic emails", () => {
     ["a code in an html-only email is found", "html-only", "204867"],
     ["a zip code before the code is ignored", "zip-before-code", "615820"],
   ])("%s", (_title, name, code) => {
-    expect(checkFile(syntheticPath(name)).code).toBe(code);
+    expect(findCodeIn(syntheticPath(name))).toBe(code);
   });
 
   test("a base64url body is decoded and the code found", () => {
@@ -82,7 +85,56 @@ describe("synthetic emails", () => {
     const data = readEml(path).payload.body?.data;
     expect(data).toContain("-");
     expect(data).toContain("_");
-    expect(checkFile(path).code).toBe("739105");
+    expect(findCodeIn(path)).toBe("739105");
+  });
+});
+
+describe("sender and order", () => {
+  const SENDER = "no-reply@example.com";
+
+  function makeEmail(from: string, text: string, date = 0): GmailMessage {
+    return {
+      id: "test",
+      threadId: "test",
+      snippet: "",
+      internalDate: String(date),
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "From", value: from }],
+        body: { size: text.length, data: btoa(text) },
+      },
+    };
+  }
+
+  function codes(emails: GmailMessage[], sender = SENDER): string[] {
+    return check(emails, 6, sender).map((result) => result.code);
+  }
+
+  test.each([
+    ["another domain", "no-reply@example.org"],
+    ["another address on the same domain", "news@example.com"],
+    ["a longer address that contains it", "a-no-reply@example.com"],
+    ["the address only in the name", `"${SENDER}" <x@example.org>`],
+  ])("skipped: %s", (_title, from) => {
+    expect(codes([makeEmail(from, "Your code: 123456")])).toEqual([]);
+  });
+
+  test("case and surrounding spaces are ignored", () => {
+    const email = makeEmail("Shop <No-Reply@Example.com>", "Your code: 123456");
+    expect(codes([email], " NO-REPLY@example.com ")).toEqual(["123456"]);
+  });
+
+  test("codes are newest first, without the emails that have none", () => {
+    const emails = [
+      makeEmail(SENDER, "Your code: 222222", 2000),
+      makeEmail(SENDER, "Welcome!", 4000),
+      // Fewer digits, so sorting the dates as text would go wrong.
+      makeEmail(SENDER, "Your code: 111111", 900),
+      makeEmail(SENDER, "Your code: 333333", 3000),
+    ];
+    const before = [...emails];
+    expect(codes(emails)).toEqual(["333333", "222222", "111111"]);
+    expect(emails).toEqual(before);
   });
 });
 
@@ -100,7 +152,7 @@ describe("known limitations (expected to fail)", () => {
 
   for (const [title, name, expected] of limitations) {
     // Outside the test, so a broken email doesn't count as an expected failure.
-    const { code } = checkFile(syntheticPath(name));
+    const code = findCodeIn(syntheticPath(name));
     test.fails(title, () => {
       expect(code ?? "none").toMatch(expected);
     });

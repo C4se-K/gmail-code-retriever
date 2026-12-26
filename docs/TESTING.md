@@ -4,16 +4,14 @@ Checks that need a real browser, mailbox or site. Everything else runs with `npm
 
 Don't write codes, addresses or names in the result column.
 
-"Blocked" means the check can't be done yet: the popup doesn't scan Gmail at the moment (D-029).
-
 Before you start, run `npm run build` and reload the extension in `brave://extensions`.
 
 ## Sign-in and email
 
 | Check | Steps | Expected | Result |
 |---|---|---|---|
-| Sign in from scratch in Brave. Blocked. | Remove the extension's access in your Google account, restart Brave, open the popup and sign in. | The sign-in window opens once, then the popup shows the email count. | |
-| One day of real mail. Blocked. | Set the scan to 1 day, open the popup and compare each found code with its email. | Write down how many found codes are real and how many are false. | |
+| Sign in from scratch in Brave. | Remove the extension's access in your Google account, restart Brave, open the popup, enter a sender and press Find code. | The sign-in window opens once. The popup closes, so open it and search again. The search then runs without signing in. | |
+| Other sender. | Within 10 minutes of receiving a code, search for a different address on the same domain. | "No code from this sender in the last 10 minutes." | |
 
 ## Filling the demo page
 
@@ -34,4 +32,5 @@ Run `npm run demo` and open `http://localhost:5174`. For each row, set the toggl
 
 | Check | Steps | Expected | Result |
 |---|---|---|---|
-| One real code request from a real site. Blocked. | On the site, click send code, then click the extension. | The code is found, filled in and accepted by the site. | |
+| Older code on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code, then a newer email with a wrong code. Search for that sender. Mail from your own account is not searched. | The wrong code is tried first, then the older one. The page shows "Code accepted". | |
+| One real code request from a real site. | On the site, click send code and wait for the email. Then open the extension, enter the sender and press Find code. | The code is found, filled in and accepted by the site. | |

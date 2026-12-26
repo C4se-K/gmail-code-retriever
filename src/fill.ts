@@ -11,10 +11,11 @@ export interface FillReport {
 }
 
 /**
- * Finds the code field on the page, fills it and clicks verify. Runs inside
- * the page, so it can't use anything defined outside its own body.
+ * Finds the code field on the page, fills it and clicks verify. With `fill`
+ * off, it only reports what it found. Runs inside the page, so it can't use
+ * anything defined outside its own body.
  */
-async function fillPage(code: string): Promise<FillReport> {
+async function fillPage(code: string, fill: boolean): Promise<FillReport> {
   const TEXT_TYPES = ["text", "tel", "number", "password"];
   const CODE_HINT =
     /one-time-code|\b(otp|totp|2fa|mfa|passcode)\b|verif|(?<!(zip|postal|country|area|promo|discount|coupon|referral|invite)[\W_]?)code\b/i;
@@ -162,6 +163,7 @@ async function fillPage(code: string): Promise<FillReport> {
     filled: false,
     clicked: false,
   };
+  if (!fill) return report;
 
   fields.forEach((field, index) => type(field, single ? code : code[index]));
   report.filled = fields.map((field) => field.value).join("") === code;
@@ -178,16 +180,26 @@ async function fillPage(code: string): Promise<FillReport> {
   return report;
 }
 
-/** Fills the code into the tab the popup was opened on. */
-export async function fillCode(code: string): Promise<FillReport> {
+/** Runs `fillPage` in the tab the popup was opened on. */
+async function runInTab(code: string, fill: boolean): Promise<FillReport> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) throw new Error("No open page to fill");
 
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     func: fillPage,
-    args: [code],
+    args: [code, fill],
   });
   if (!injection?.result) throw new Error("The page returned no result");
   return injection.result;
+}
+
+/** Fills the code into the page and clicks verify. */
+export function fillCode(code: string): Promise<FillReport> {
+  return runInTab(code, true);
+}
+
+/** Reports the field this code would go into, without touching the page. */
+export function findField(code: string): Promise<FillReport> {
+  return runInTab(code, false);
 }

@@ -26,6 +26,8 @@ function verify() {
     result.textContent = "Press Test to generate a code first";
   } else if (enteredCode() === expected) {
     result.textContent = "Code accepted";
+    // Like a real site, which moves on once the code is accepted.
+    form.replaceChildren();
   } else {
     result.textContent = "Wrong code";
   }
