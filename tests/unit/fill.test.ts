@@ -64,6 +64,22 @@ describe.each(combinations)(
   },
 );
 
+test("the demo page's copy button copies the generated code", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const copy = document.getElementById("copy")!;
+  expect(copy.hidden).toBe(true);
+
+  const code = generateCode({ layout: "single", hints: "on", submit: "button" });
+  expect(copy.hidden).toBe(false);
+  copy.click();
+  await vi.waitFor(() => expect(copy.textContent).toBe("Copied"));
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(code);
+
+  document.getElementById("test")!.click();
+  expect(copy.textContent).toBe("Copy");
+});
+
 test("findField reports the field without typing or clicking", async () => {
   const code = generateCode({ layout: "single", hints: "on", submit: "button" });
   const report = await findField(TAB_ID, code);

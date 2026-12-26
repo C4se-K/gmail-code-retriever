@@ -3,6 +3,7 @@ const CODE_LENGTH = 6;
 const settings = document.getElementById("settings");
 const form = document.getElementById("form");
 const codeText = document.getElementById("code");
+const copyButton = document.getElementById("copy");
 const result = document.getElementById("result");
 
 let expected = "";
@@ -92,7 +93,21 @@ document.getElementById("test").addEventListener("click", () => {
   const [random] = crypto.getRandomValues(new Uint32Array(1));
   expected = String(random % 10 ** CODE_LENGTH).padStart(CODE_LENGTH, "0");
   codeText.textContent = expected;
+  copyButton.hidden = false;
+  copyButton.textContent = "Copy";
   drawForm();
+});
+
+copyButton.addEventListener("click", async () => {
+  const code = expected;
+  let label = "Copied";
+  try {
+    await navigator.clipboard.writeText(code);
+  } catch {
+    label = "Copy failed";
+  }
+  // Test may have been pressed again in the meantime.
+  if (code === expected) copyButton.textContent = label;
 });
 
 // Browsers may restore old toggle positions on reload, so read them again.

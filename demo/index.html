@@ -10,7 +10,7 @@
       fieldset { margin: 0 0 0.75rem; }
       fieldset label { margin-right: 1rem; }
       button { padding: 0.4rem 1rem; font: inherit; }
-      #code { font: 1.5rem monospace; margin-left: 1rem; user-select: all; }
+      #code { font: 1.5rem monospace; margin: 0 1rem; user-select: all; }
       form { margin: 2rem 0 1rem; }
       form label { display: block; }
       form input { padding: 0.4rem; font: 1.25rem monospace; width: 10rem; }
@@ -40,7 +40,7 @@
       </fieldset>
     </div>
 
-    <p><button type="button" id="test">Test</button><output id="code"></output></p>
+    <p><button type="button" id="test">Test</button><output id="code"></output> <button type="button" id="copy" hidden>Copy</button></p>
 
     <form id="form" autocomplete="off" novalidate></form>
     <p id="result" role="status"></p>
