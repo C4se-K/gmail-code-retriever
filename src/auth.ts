@@ -55,6 +55,9 @@ export async function getToken(): Promise<string> {
   if (stored && stored.expiresAt - EXPIRY_MARGIN_MS > Date.now()) {
     return stored.value;
   }
+  if (!GOOGLE_CLIENT_ID) {
+    throw new Error("The Google client ID is missing. Set it in src/config.ts.");
+  }
   // Shared, so clicking again during sign-in doesn't open a second window.
   pendingSignIn ??= signIn(false)
     .catch(() => signIn(true))

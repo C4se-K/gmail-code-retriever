@@ -101,19 +101,14 @@ test("forgetToken drops the stored token", async () => {
   expect(stored).toEqual({});
 });
 
-// There is no check for this yet (D-036). Change `test.fails` to `test` when
-// there is.
-test.fails("bug: a blank client id gives a clear error", async () => {
+test("a blank client id gives a clear error", async () => {
   vi.doMock("../../src/config", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../src/config")>()),
     GOOGLE_CLIENT_ID: "",
   }));
   vi.resetModules();
   auth = await import("../../src/auth");
-  // What Chrome reports when Google shows an error page instead of a sign-in.
-  launchWebAuthFlow.mockRejectedValue(
-    new Error("Authorization page could not be loaded."),
-  );
 
   await expect(auth.getToken()).rejects.toThrow(/client id/i);
+  expect(attempts()).toEqual([]);
 });

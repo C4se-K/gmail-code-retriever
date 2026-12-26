@@ -514,3 +514,11 @@
 - Context: How to tell that the archiving from D-062 succeeded.
 - Why: not stated.
 - Rejected: The extension reading the email again after every archive; reason not stated.
+
+## D-064
+- Decision: A blank client ID gives a clear error before sign-in starts. Nothing else changes, so the client ID stays committed in `src/config.ts`. Reverses D-036.
+- I said: Asked "the problem is whether this is safe?" about the committed ID, then picked "Blank check only" from the options offered.
+- Intent: Tell someone setting up the project what is wrong, instead of showing Chrome's generic sign-in failure (inferred).
+- Context: `getToken` in `src/auth.ts`.
+- Why: The committed ID is public by design and not a secret, so there is no need to move it (inferred).
+- Rejected: Adding setup steps to the README, and leaving the error as it is; reasons not stated.
