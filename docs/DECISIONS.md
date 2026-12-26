@@ -196,3 +196,43 @@
 - Context: `src/popup.tsx`, testing the code search on the real mailbox.
 - Why: not stated.
 - Rejected: not stated.
+
+## D-025
+- Decision: Build a static demo page in its own directory that generates codes and accepts them. It has toggles for single-digit boxes or one box, hints or no hints, and submitting on its own or with a verify button.
+- I said: "i need a demo webpage that generates codes and accepts codes." and "i need a static webpage built in its own directory."
+- Intent: "start testing and building the rest of the pipeline for this project."
+- Context: Before pipeline step 6, the autofill. New `demo/` folder.
+- Why: Real sites build their code fields differently, and the autofill has to cope with each kind (inferred).
+- Rejected: A page that also sends the codes by email, which my first version of the prompt asked for; reason not stated.
+
+## D-026
+- Decision: For testing, I paste the code into the extension by hand and click OK, and the extension then fills the page.
+- I said: "i take that code, and paste it into the extension manually. then click a button that says ok on the extension."
+- Intent: Test the autofill separately from the email steps (inferred).
+- Context: Pipeline step 6, `src/popup.tsx` and `src/fill.ts`.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-027
+- Decision: The extension fills the code and clicks verify by default. It also reports what it saw: split or single input, verify button or none, and so on.
+- I said: "the extension should report the type of input. so whether it sees a split input or a single input, whether it sees a verrify button or none, etc." and "by default, it should fill and verify."
+- Intent: See whether the extension recognised the page correctly (inferred).
+- Context: Pipeline step 6. The report is my addition to the options offered.
+- Why: not stated.
+- Rejected: Filling only and leaving verify to me; reason not stated.
+
+## D-028
+- Decision: The demo page's hints toggle covers both the visible hints (label, placeholder) and the hidden ones in the HTML (such as `autocomplete="one-time-code"`).
+- I said: Picked "Visible and hidden" from the options offered.
+- Intent: Test whether the extension can recognise the field by its shape alone (inferred).
+- Context: `demo/`, the hints toggle.
+- Why: not stated.
+- Rejected: Toggling only the visible hints, or only the hidden ones; reasons not stated.
+
+## D-029
+- Decision: The popup stops scanning Gmail while the autofill is tested with a pasted code. The Gmail and check code stays in the project. Pauses the test from D-009 and D-024.
+- I said: Picked "Pause the scan" from the options offered.
+- Intent: Keep sign-in and scanning out of the way of this test (inferred).
+- Context: `src/popup.tsx`.
+- Why: not stated.
+- Rejected: Keeping the scan below the paste box; reason not stated.

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Code demo</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; }
+      fieldset { margin: 0 0 0.75rem; }
+      fieldset label { margin-right: 1rem; }
+      button { padding: 0.4rem 1rem; font: inherit; }
+      #code { font: 1.5rem monospace; margin-left: 1rem; user-select: all; }
+      form { margin: 2rem 0 1rem; }
+      form label { display: block; }
+      form input { padding: 0.4rem; font: 1.25rem monospace; width: 10rem; }
+      form input[maxlength="1"] { width: 1.5rem; margin-right: 0.4rem; text-align: center; }
+      form button { display: block; margin-top: 1rem; }
+      #result { min-height: 1.5rem; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>Code demo</h1>
+
+    <div id="settings">
+      <fieldset>
+        <legend>Input</legend>
+        <label><input type="radio" name="layout" value="split" checked /> Single-digit boxes</label>
+        <label><input type="radio" name="layout" value="single" /> One box</label>
+      </fieldset>
+      <fieldset>
+        <legend>Hints</legend>
+        <label><input type="radio" name="hints" value="on" checked /> On</label>
+        <label><input type="radio" name="hints" value="off" /> Off</label>
+      </fieldset>
+      <fieldset>
+        <legend>Submit</legend>
+        <label><input type="radio" name="submit" value="button" checked /> Click verify</label>
+        <label><input type="radio" name="submit" value="auto" /> On its own</label>
+      </fieldset>
+    </div>
+
+    <p><button type="button" id="test">Test</button><output id="code"></output></p>
+
+    <form id="form" autocomplete="off" novalidate></form>
+    <p id="result" role="status"></p>
+
+    <script type="module" src="./demo.js"></script>
+  </body>
+</html>
