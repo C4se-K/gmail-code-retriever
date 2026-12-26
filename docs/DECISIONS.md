@@ -446,3 +446,37 @@
 - Context: `src/popup.tsx`.
 - Why: not stated.
 - Rejected: The page's full host, and showing both; reasons not stated.
+
+## D-056
+- Decision: The pipeline runs in the background script, so it keeps going whether the popup is open or closed.
+- I said: "i want it to instead live in the background so that it doesnt matter whether the extension is open or closed."
+- You had: The pipeline ran inside the popup and stopped when it closed.
+- Intent: Not lose the work when the popup closes.
+- Context: `src/background.ts`, `src/pipeline.ts` and `src/popup.tsx`.
+- Why: "when a code fails or the pop up closes, the work stops."
+- Rejected: No alternatives were discussed.
+
+## D-057
+- Decision: The popup is only a display, plus one on/off switch. When off, opening it starts nothing. Turning it on from off starts one run. Adds one input to the popup after D-054.
+- I said: "i want the pop up to be just a display. also, add one switch on the extension too." and "make sure to invoke once when the state is turned on from off."
+- Intent: Control whether the extension does anything (inferred).
+- Context: `src/popup.tsx` and `src/background.ts`. The plan I approved has the switch on after installing.
+- Why: not stated.
+- Rejected: not stated.
+
+## D-058
+- Decision: When the switch is on, clicking the extension is what starts a run.
+- I said: Picked "Clicking the extension" from the options offered.
+- Intent: Keep control over when a code is filled in (inferred).
+- Context: What "it automatically does everything" from D-057 covers.
+- Why: not stated.
+- Rejected: Starting on any page with a code field, because it needs access to all websites and could fill a code without being asked (inferred from the options).
+
+## D-059
+- Decision: If there is no code yet or none worked, Gmail is checked every 2 seconds for 30 seconds. Both values are in the config.
+- I said: "keep checking for 30 seconds. with a check every 2 second interval. also, make sure these two values are saved in the config."
+- You had: Suggested growing pauses of 1, 2, 4, 8 and 15 seconds. The project overview also mentions an exponential backoff.
+- Intent: Still find a code that arrives after the click (inferred).
+- Context: `src/pipeline.ts`, `POLL_INTERVAL_MS` and `POLL_DURATION_MS` in `src/config.ts`.
+- Why: not stated.
+- Rejected: Growing pauses, a limit of 10 or 60 seconds, and stopping after one search; reasons not stated.

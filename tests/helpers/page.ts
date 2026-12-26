@@ -10,10 +10,11 @@ export const DEMO_BODY = readFileSync(
   .match(/<body>([\s\S]*)<\/body>/)![1]
   .replace(/<script[\s\S]*?<\/script>/g, "");
 
-/** Makes the test's document the open tab. */
+export const TAB_ID = 1;
+
+/** Makes the test's document the page in the tab. */
 export function stubTab(): void {
   vi.stubGlobal("chrome", {
-    tabs: { query: vi.fn(async () => [{ id: 1 }]) },
     scripting: {
       executeScript: vi.fn(
         async ({ func, args }: { func: Function; args: unknown[] }) => {

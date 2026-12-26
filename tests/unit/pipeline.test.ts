@@ -1,12 +1,19 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { SCAN_RANGE_SECONDS, SUBMIT_WAIT_MS } from "../../src/config";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  POLL_DURATION_MS,
+  POLL_INTERVAL_MS,
+  SCAN_RANGE_SECONDS,
+  SUBMIT_WAIT_MS,
+} from "../../src/config";
 import { fillCode, findField, type FillReport } from "../../src/fill";
-import { fetchRecentEmails } from "../../src/gmail";
-import { findCodes, tryCodes } from "../../src/pipeline";
+import { fetchRecentEmails, type GmailMessage } from "../../src/gmail";
+import { findCodes, runPipeline, tryCodes } from "../../src/pipeline";
+import type { Progress } from "../../src/state";
 
 vi.mock("../../src/fill", () => ({ fillCode: vi.fn(), findField: vi.fn() }));
 vi.mock("../../src/gmail", () => ({ fetchRecentEmails: vi.fn() }));
 
+const TAB_ID = 7;
 const FIELD: FillReport = {
   input: "single",
   boxes: 1,
@@ -22,15 +29,29 @@ const NO_FIELD: FillReport = {
   clicked: false,
 };
 
+function email(from: string, code: string, date = 0): GmailMessage {
+  return {
+    id: code,
+    threadId: code,
+    snippet: "",
+    internalDate: String(date),
+    payload: {
+      mimeType: "text/plain",
+      headers: [{ name: "From", value: from }],
+      body: { size: 0, data: btoa(`Your code: ${code}`) },
+    },
+  };
+}
+
 /** Runs tryCodes without really waiting. */
 async function run(codes: string[]) {
-  const result = tryCodes(codes);
+  const result = tryCodes(TAB_ID, codes, new AbortController().signal);
   await vi.runAllTimersAsync();
   return result;
 }
 
 function triedCodes(): string[] {
-  return vi.mocked(fillCode).mock.calls.map(([code]) => code);
+  return vi.mocked(fillCode).mock.calls.map(([, code]) => code);
 }
 
 beforeEach(() => {
@@ -43,17 +64,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 test("the last 10 minutes are searched, the page's domain first", async () => {
-  const email = (from: string, code: string, date: number) => ({
-    id: code,
-    threadId: code,
-    snippet: "",
-    internalDate: String(date),
-    payload: {
-      mimeType: "text/plain",
-      headers: [{ name: "From", value: from }],
-      body: { size: 0, data: btoa(`Your code: ${code}`) },
-    },
-  });
   vi.mocked(fetchRecentEmails).mockResolvedValue([
     email("a@mail.example.com", "111111", 1000),
     email("b@example.org", "222222", 2000),
@@ -65,13 +75,17 @@ test("the last 10 minutes are searched, the page's domain first", async () => {
     "222222",
   ]);
   expect(SCAN_RANGE_SECONDS).toBe(600);
-  expect(fetchRecentEmails).toHaveBeenCalledWith(SCAN_RANGE_SECONDS);
+  expect(fetchRecentEmails).toHaveBeenCalledWith(
+    SCAN_RANGE_SECONDS,
+    undefined,
+  );
 });
 
 test("stops at the first code when it is accepted", async () => {
   vi.mocked(findField).mockResolvedValue(NO_FIELD);
   expect(await run(["222222", "111111"])).toEqual({
     accepted: "222222",
+    rejected: [],
     report: FILLED,
   });
   expect(triedCodes()).toEqual(["222222"]);
@@ -91,7 +105,7 @@ test("reports no accepted code when all fail", async () => {
 });
 
 test("the page gets the full wait before it is looked at again", async () => {
-  const result = tryCodes(["222222"]);
+  const result = tryCodes(TAB_ID, ["222222"], new AbortController().signal);
   await vi.advanceTimersByTimeAsync(SUBMIT_WAIT_MS - 1);
   expect(findField).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
@@ -102,8 +116,9 @@ test("the page gets the full wait before it is looked at again", async () => {
 test("a code that can't be filled is passed over without waiting", async () => {
   vi.mocked(fillCode).mockResolvedValue(NO_FIELD);
   // No timers are run, so this would hang if it waited.
-  const result = await tryCodes(["222222", "111111"]);
-  expect(result).toEqual({ report: NO_FIELD });
+  const { signal } = new AbortController();
+  const result = await tryCodes(TAB_ID, ["222222", "111111"], signal);
+  expect(result).toEqual({ rejected: [], report: NO_FIELD });
   expect(triedCodes()).toEqual(["222222", "111111"]);
 });
 
@@ -124,8 +139,134 @@ test("a page that can't be read after filling counts as accepted", async () => {
 
 test("an error while filling stops and is passed on", async () => {
   vi.mocked(fillCode).mockRejectedValue(new Error("No open page to fill"));
-  await expect(tryCodes(["222222", "111111"])).rejects.toThrow(
+  const { signal } = new AbortController();
+  await expect(tryCodes(TAB_ID, ["222222", "111111"], signal)).rejects.toThrow(
     "No open page to fill",
   );
   expect(triedCodes()).toEqual(["222222"]);
+});
+
+describe("a whole run", () => {
+  let updates: Progress[];
+  let controller: AbortController;
+  let searches: number[];
+
+  /** Answers each search with the next mailbox, and repeats the last one. */
+  function serve(...mailboxes: GmailMessage[][]): void {
+    vi.mocked(fetchRecentEmails).mockImplementation(async () => {
+      searches.push(Date.now());
+      return mailboxes[Math.min(searches.length, mailboxes.length) - 1];
+    });
+  }
+
+  function start(): Promise<void> {
+    return runPipeline(
+      { tabId: TAB_ID, url: "https://login.example.com/" },
+      controller.signal,
+      (progress) => updates.push(progress),
+    );
+  }
+
+  beforeEach(() => {
+    updates = [];
+    searches = [];
+    controller = new AbortController();
+  });
+
+  test("a code that arrives later is found and tried in the same tab", async () => {
+    serve([], [], [email("a@example.com", "111111")]);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+
+    expect(searches).toHaveLength(3);
+    expect(vi.mocked(fillCode).mock.calls).toEqual([[TAB_ID, "111111"]]);
+    expect(updates.at(-1)).toEqual({
+      domain: "example.com",
+      status: "Accepted: 111111",
+      codes: ["111111"],
+      report: FILLED,
+    });
+  });
+
+  test("checks every 2 seconds for 30 seconds, then gives up", async () => {
+    expect([POLL_INTERVAL_MS, POLL_DURATION_MS]).toEqual([2000, 30_000]);
+    serve([]);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+
+    const offsets = searches.map((time) => time - searches[0]);
+    expect(offsets).toEqual(Array.from({ length: 16 }, (_, i) => i * 2000));
+    expect(updates.at(-1)?.status).toBe("No code in the last 10 minutes.");
+  });
+
+  test("a slow first search, such as a sign-in, doesn't use up the time", async () => {
+    vi.mocked(fetchRecentEmails)
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60_000));
+        return [];
+      })
+      .mockResolvedValue([email("a@example.com", "111111")]);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(updates.at(-1)?.status).toBe("Accepted: 111111");
+  });
+
+  test("a rejected code is not tried again, a new one is", async () => {
+    const old = email("a@example.com", "111111", 1000);
+    serve([old], [old], [email("a@example.com", "222222", 2000), old]);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["111111", "222222"]);
+    expect(updates.at(-1)?.status).toBe("None of the codes worked.");
+  });
+
+  test("a code is tried again if the page had no field for it yet", async () => {
+    serve([email("a@example.com", "111111")]);
+    vi.mocked(fillCode).mockResolvedValueOnce(NO_FIELD);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["111111", "111111"]);
+    expect(updates.at(-1)?.status).toBe("Accepted: 111111");
+  });
+
+  test("stopping between checks ends it without another update", async () => {
+    serve([]);
+    const run = start();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS / 2);
+    const before = updates.length;
+    controller.abort();
+    // No timers are run, so this would hang if it kept waiting.
+    await run;
+    expect(searches).toHaveLength(1);
+    expect(updates).toHaveLength(before);
+  });
+
+  test("stopping between codes leaves the next one untried", async () => {
+    serve([
+      email("a@example.com", "222222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    const run = start();
+    await vi.advanceTimersByTimeAsync(SUBMIT_WAIT_MS / 2);
+    controller.abort();
+    await run;
+    expect(triedCodes()).toEqual(["222222"]);
+  });
+
+  test("an error ends the run and is shown", async () => {
+    vi.mocked(fetchRecentEmails).mockRejectedValue(new Error("No connection"));
+    await start();
+    expect(updates.at(-1)).toMatchObject({
+      status: undefined,
+      error: "No connection",
+    });
+  });
 });

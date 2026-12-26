@@ -1,7 +1,14 @@
-import { SCAN_RANGE_SECONDS, SUBMIT_WAIT_MS } from "./config";
+import {
+  POLL_DURATION_MS,
+  POLL_INTERVAL_MS,
+  SCAN_RANGE_SECONDS,
+  SUBMIT_WAIT_MS,
+} from "./config";
 import { fillCode, findField, type FillReport } from "./fill";
-import { fetchRecentEmails } from "./gmail";
-import { queueCodes, type QueuedCode } from "./match";
+import { fetchRecentEmails, type GmailMessage } from "./gmail";
+import { getSiteName, queueCodes, type QueuedCode } from "./match";
+import type { Progress } from "./state";
+import type { OpenPage } from "./tab";
 
 /** Fake value, until the real one is read from the page. */
 const TEST_CODE_LENGTH = 6;
@@ -9,24 +16,48 @@ const TEST_CODE_LENGTH = 6;
 export interface TryResult {
   /** Undefined if no code worked. */
   accepted?: string;
+  /** Codes that were filled in, but that the page didn't accept. */
+  rejected: string[];
   /** What happened on the page with the last code tried. */
   report?: FillReport;
 }
 
-/** Recent codes in the order to try them on this page. */
-export async function findCodes(pageUrl: string): Promise<QueuedCode[]> {
-  const emails = await fetchRecentEmails(SCAN_RANGE_SECONDS);
+/** Ends early when the signal is aborted. */
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    // An earlier abort sends no event any more.
+    if (signal.aborted) return resolve();
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener("abort", finish);
+  });
+}
+
+/**
+ * Recent codes in the order to try them on this page. `known` keeps the emails
+ * between searches.
+ */
+export async function findCodes(
+  pageUrl: string,
+  known?: Map<string, GmailMessage>,
+): Promise<QueuedCode[]> {
+  const emails = await fetchRecentEmails(SCAN_RANGE_SECONDS, known);
   return queueCodes(emails, pageUrl, TEST_CODE_LENGTH);
 }
 
 /** Whether the page still asks for a code in the field that was just filled. */
 async function isStillAsking(
+  tabId: number,
   code: string,
   before: FillReport,
 ): Promise<boolean> {
   let after: FillReport;
   try {
-    after = await findField(code);
+    after = await findField(tabId, code);
   } catch {
     // Access ends when the tab moves to another site, so the page moved on.
     return false;
@@ -41,14 +72,91 @@ async function isStillAsking(
 }
 
 /** Tries the codes on the page in order, until the page accepts one. */
-export async function tryCodes(codes: string[]): Promise<TryResult> {
+export async function tryCodes(
+  tabId: number,
+  codes: string[],
+  signal: AbortSignal,
+): Promise<TryResult> {
+  const rejected: string[] = [];
   let report: FillReport | undefined;
   for (const code of new Set(codes)) {
-    report = await fillCode(code);
+    if (signal.aborted) break;
+    report = await fillCode(tabId, code);
     if (!report.filled) continue;
 
-    await new Promise((resolve) => setTimeout(resolve, SUBMIT_WAIT_MS));
-    if (!(await isStillAsking(code, report))) return { accepted: code, report };
+    await wait(SUBMIT_WAIT_MS, signal);
+    if (signal.aborted) break;
+    if (!(await isStillAsking(tabId, code, report))) {
+      return { accepted: code, rejected, report };
+    }
+    rejected.push(code);
   }
-  return { report };
+  return { rejected, report };
+}
+
+/**
+ * Searches for codes and tries them on the page, again and again until one is
+ * accepted, the time is up or the signal is aborted. Never rejects: errors are
+ * part of the progress.
+ */
+export async function runPipeline(
+  page: OpenPage,
+  signal: AbortSignal,
+  onUpdate: (progress: Progress) => void,
+): Promise<void> {
+  let progress: Progress = { domain: getSiteName(page.url), codes: [] };
+  function update(changes: Partial<Progress>): void {
+    if (signal.aborted) return;
+    progress = { ...progress, ...changes };
+    onUpdate(progress);
+  }
+
+  const known = new Map<string, GmailMessage>();
+  const rejected = new Set<string>();
+  let deadline: number | undefined;
+  try {
+    update({ status: "Searching emails…" });
+    while (true) {
+      const startedAt = Date.now();
+      const codes = (await findCodes(page.url, known)).map(({ code }) => code);
+      if (signal.aborted) return;
+      // Set after the first search, so signing in doesn't use up the time.
+      deadline ??= Date.now() + POLL_DURATION_MS;
+      update({ codes });
+
+      const untried = codes.filter((code) => !rejected.has(code));
+      if (untried.length > 0) {
+        update({ status: "Trying codes…" });
+        const result = await tryCodes(page.tabId, untried, signal);
+        update({ report: result.report });
+        if (result.accepted) {
+          update({ status: `Accepted: ${result.accepted}` });
+          return;
+        }
+        result.rejected.forEach((code) => rejected.add(code));
+      }
+
+      const next = Math.max(Date.now(), startedAt + POLL_INTERVAL_MS);
+      if (next > deadline) break;
+      update({
+        status:
+          codes.length > 0
+            ? "No code has worked yet. Still checking…"
+            : "No code yet. Still checking…",
+      });
+      await wait(next - Date.now(), signal);
+      if (signal.aborted) return;
+    }
+    update({
+      status:
+        progress.codes.length > 0
+          ? "None of the codes worked."
+          : "No code in the last 10 minutes.",
+    });
+  } catch (cause) {
+    update({
+      status: undefined,
+      error: cause instanceof Error ? cause.message : String(cause),
+    });
+  }
 }

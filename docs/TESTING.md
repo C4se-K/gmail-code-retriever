@@ -10,10 +10,23 @@ Before you start, run `npm run build` and reload the extension in `brave://exten
 
 | Check | Steps | Expected | Result |
 |---|---|---|---|
-| Sign in from scratch in Brave. | Remove the extension's access in your Google account, restart Brave, then click the extension on any website. | The sign-in window opens once. The popup closes, so click the extension again. The search then runs without signing in. | |
+| Sign in from scratch in Brave. | Remove the extension's access in your Google account, restart Brave, open the demo page, press Test, and send yourself "Your code is" with that code from a second email account. Then click the extension. | The sign-in window opens once and the popup closes. After signing in, the page shows "Code accepted" without another click. | |
 | Domain on a real site. | Open a site on a subdomain, such as `https://docs.github.com`, and click the extension. | The popup shows the domain without the subdomain, such as `github.com`. | |
 | Not a website. | Open `brave://extensions` and click the extension. | "This page can't be read." No domain is shown. | |
-| No code. | When no code has arrived for more than 10 minutes, click the extension on any website. | "No code in the last 10 minutes." | |
+| No code. | When no code has arrived for more than 10 minutes, click the extension on any website and wait. | "No code yet. Still checking…" for about 30 seconds, then "No code in the last 10 minutes." | |
+
+## Background and switch
+
+Use the demo page: run `npm run demo` and open `http://localhost:5174`. Send the emails from a second account, with "Your code is" and the code shown after pressing Test.
+
+| Check | Steps | Expected | Result |
+|---|---|---|---|
+| Popup closed. | Press Test, send the code and wait for the email. Click the extension and close the popup right away. | The page shows "Code accepted". | |
+| Clicked before the email arrives. | Press Test, click the extension once, then send the code so that it arrives within 30 seconds. Don't click the extension again. | The code is filled in when the email arrives. The page shows "Code accepted". | |
+| Another tab. | Same as above, but switch to another tab before the email arrives. | The code is filled in on the demo page, not on the other tab. | |
+| Switch off. | Turn the switch off, close the popup and open it again. | Only the switch is shown, and it is off. Nothing is searched, also after restarting the browser. | |
+| Off during a run. | Press Test, click the extension, turn the switch off, then send the code. | The code is not filled in. | |
+| Switch on. | Press Test, send the code and wait for the email. Turn the switch on. | One run starts right away. The page shows "Code accepted". | |
 
 ## Filling the demo page
 

@@ -182,18 +182,22 @@ async function fillPage(code: string, fill: boolean): Promise<FillReport> {
   return report;
 }
 
-async function runFillPage(code: string, fill: boolean): Promise<FillReport> {
-  const report = await runInTab(fillPage, [code, fill]);
+async function runFillPage(
+  tabId: number,
+  code: string,
+  fill: boolean,
+): Promise<FillReport> {
+  const report = await runInTab(tabId, fillPage, [code, fill]);
   if (!report) throw new Error("The page returned no result");
   return report;
 }
 
 /** Fills the code into the page and clicks verify. */
-export function fillCode(code: string): Promise<FillReport> {
-  return runFillPage(code, true);
+export function fillCode(tabId: number, code: string): Promise<FillReport> {
+  return runFillPage(tabId, code, true);
 }
 
 /** Reports the field this code would go into, without touching the page. */
-export function findField(code: string): Promise<FillReport> {
-  return runFillPage(code, false);
+export function findField(tabId: number, code: string): Promise<FillReport> {
+  return runFillPage(tabId, code, false);
 }

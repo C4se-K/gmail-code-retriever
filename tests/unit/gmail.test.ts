@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { forgetToken, getToken } from "../../src/auth";
 import { TIME_OFFSET_SECONDS } from "../../src/config";
-import { fetchRecentEmails } from "../../src/gmail";
+import { fetchRecentEmails, type GmailMessage } from "../../src/gmail";
+
+vi.mock("../../src/auth", () => ({ getToken: vi.fn(), forgetToken: vi.fn() }));
 
 const NOW_SECONDS = 1_800_000_000;
 
-const sendMessage = vi.fn();
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 
 /** Answers list requests with these pages of ids, and any other with an email. */
@@ -24,9 +26,9 @@ function serveMailbox(pages: string[][]): void {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW_SECONDS * 1000 });
-  sendMessage.mockReset().mockResolvedValue({ token: "fake-token" });
+  vi.mocked(getToken).mockReset().mockResolvedValue("fake-token");
+  vi.mocked(forgetToken).mockReset();
   fetchMock.mockReset();
-  vi.stubGlobal("chrome", { runtime: { sendMessage } });
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -57,6 +59,19 @@ test("emails from every page are collected", async () => {
   expect(emails.map((email) => email.id)).toEqual(pages.flat());
 });
 
+test("emails that are already known are not downloaded again", async () => {
+  const known = new Map<string, GmailMessage>();
+  serveMailbox([["a"]]);
+  await fetchRecentEmails(120, known);
+  fetchMock.mockClear();
+
+  serveMailbox([["b", "a"]]);
+  const emails = await fetchRecentEmails(120, known);
+  expect(emails.map((email) => email.id)).toEqual(["b", "a"]);
+  // The list and the new email.
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
 test("a 401 from gmail drops the stored token and is reported", async () => {
   fetchMock.mockResolvedValue(
     Response.json({ error: { message: "Invalid Credentials" } }, { status: 401 }),
@@ -65,5 +80,5 @@ test("a 401 from gmail drops the stored token and is reported", async () => {
   await expect(fetchRecentEmails(120)).rejects.toThrow(
     "Gmail request failed (401): Invalid Credentials",
   );
-  expect(sendMessage).toHaveBeenCalledWith({ type: "forgetToken" });
+  expect(forgetToken).toHaveBeenCalledOnce();
 });

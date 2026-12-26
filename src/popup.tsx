@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { FillReport } from "./fill";
-import { getSiteName, type QueuedCode } from "./match";
-import { findCodes, tryCodes } from "./pipeline";
-import { readPageUrl } from "./tab";
+import {
+  ENABLED_KEY,
+  PROGRESS_KEY,
+  readEnabled,
+  readProgress,
+  type Message,
+  type Progress,
+} from "./state";
+
+function send(message: Message): void {
+  void chrome.runtime.sendMessage(message);
+}
 
 function describeButton({ button, filled, clicked }: FillReport): string {
   if (button === undefined) return "none";
@@ -27,58 +36,67 @@ function Report({ report }: { report: FillReport }) {
   );
 }
 
-function Popup() {
-  const [domain, setDomain] = useState<string>();
-  const [status, setStatus] = useState<string>();
-  const [found, setFound] = useState<QueuedCode[]>([]);
-  const [error, setError] = useState<string>();
-  const [report, setReport] = useState<FillReport>();
-
-  async function search() {
-    const pageUrl = await readPageUrl();
-    if (!pageUrl) {
-      setStatus("This page can't be read.");
-      return;
-    }
-    setDomain(getSiteName(pageUrl));
-
-    setStatus("Searching emails…");
-    const results = await findCodes(pageUrl);
-    setFound(results);
-    if (results.length === 0) {
-      setStatus("No code in the last 10 minutes.");
-      return;
-    }
-
-    setStatus("Trying codes…");
-    const { accepted, report } = await tryCodes(
-      results.map((result) => result.code),
-    );
-    setReport(report);
-    setStatus(accepted ? `Accepted: ${accepted}` : "None of the codes worked.");
-  }
-
-  // Once, when the popup opens.
-  useEffect(() => {
-    search().catch((cause) => {
-      setStatus(undefined);
-      setError(cause instanceof Error ? cause.message : String(cause));
-    });
-  }, []);
-
+function Run({ progress }: { progress: Progress }) {
+  const { domain, status, codes, report, error } = progress;
   return (
     <>
       {domain && <p>Domain: {domain}</p>}
       {status && <p role="status">{status}</p>}
-      {found.length > 0 && (
+      {codes.length > 0 && (
         <ul aria-label="Codes, in the order they are tried">
-          {found.map((result, index) => (
-            <li key={index}>{result.code}</li>
+          {codes.map((code, index) => (
+            <li key={index}>{code}</li>
           ))}
         </ul>
       )}
       {error && <p role="alert">{error}</p>}
       {report && <Report report={report} />}
+    </>
+  );
+}
+
+function Popup() {
+  /** Undefined until it is loaded. */
+  const [enabled, setEnabled] = useState<boolean>();
+  const [progress, setProgress] = useState<Progress>();
+
+  useEffect(() => {
+    function handleChange(
+      changes: Record<string, chrome.storage.StorageChange>,
+    ) {
+      if (ENABLED_KEY in changes) {
+        setEnabled(changes[ENABLED_KEY].newValue !== false);
+      }
+      if (PROGRESS_KEY in changes) {
+        setProgress(changes[PROGRESS_KEY].newValue as Progress | undefined);
+      }
+    }
+    chrome.storage.onChanged.addListener(handleChange);
+
+    void (async () => {
+      setEnabled(await readEnabled());
+      setProgress(await readProgress());
+      // Last, so what was loaded can't replace the new run's progress.
+      send({ type: "opened" });
+    })();
+    return () => chrome.storage.onChanged.removeListener(handleChange);
+  }, []);
+
+  if (enabled === undefined) return null;
+  return (
+    <>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={enabled}
+          onChange={(event) =>
+            send({ type: "setEnabled", enabled: event.target.checked })
+          }
+        />
+        {enabled ? "On" : "Off"}
+      </label>
+      {enabled && progress && <Run progress={progress} />}
     </>
   );
 }

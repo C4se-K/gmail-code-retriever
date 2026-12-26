@@ -1,133 +1,151 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AuthRequest, AuthResponse } from "../../src/background";
+import { runPipeline } from "../../src/pipeline";
+import type { Message } from "../../src/state";
+import { getOpenPage } from "../../src/tab";
 
-const REDIRECT_URL = "https://extension.example.com/";
-const HOUR_MS = 60 * 60 * 1000;
+vi.mock("../../src/pipeline", () => ({ runPipeline: vi.fn() }));
+vi.mock("../../src/tab", () => ({ getOpenPage: vi.fn() }));
 
-type Listener = (
-  request: AuthRequest,
-  sender: unknown,
-  sendResponse: (response: AuthResponse) => void,
-) => boolean;
-type Flow = { url: string; interactive: boolean };
+const PAGE = { tabId: 1, url: "https://login.github.com/" };
+const OTHER_TAB = { tabId: 2, url: "https://github.com/" };
 
-let stored: Record<string, unknown>;
-let listener: Listener;
-const launchWebAuthFlow = vi.fn<(flow: Flow) => Promise<string>>();
+let local: Record<string, unknown>;
+let session: Record<string, unknown>;
+let send: (message: Message) => void;
+/** Ends the runs, in the order they were started. */
+let finish: (() => void)[];
 
-function ask(type: AuthRequest["type"]): Promise<AuthResponse> {
-  return new Promise((resolve) => listener({ type }, {}, resolve));
+function stubArea(items: Record<string, unknown>) {
+  return {
+    get: async (key: string) => ({ [key]: items[key] }),
+    set: async (added: object) => void Object.assign(items, added),
+    remove: async (key: string) => void delete items[key],
+  };
 }
 
-/** The address Google sends the browser back to after a sign-in. */
-function redirect({ url }: Flow, result: Record<string, string>): string {
-  const state = new URL(url).searchParams.get("state") ?? "";
-  return `${REDIRECT_URL}#${new URLSearchParams({ state, ...result })}`;
+/** Lets everything that isn't waiting for a run finish. */
+function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve));
 }
 
-function succeed(flow: Flow): string {
-  return redirect(flow, { access_token: "new-token", expires_in: "3599" });
+async function deliver(...messages: Message[]): Promise<void> {
+  messages.forEach((message) => send(message));
+  await settle();
 }
 
-/** For each sign-in attempt, whether it was allowed to open a window. */
-function attempts(): boolean[] {
-  return launchWebAuthFlow.mock.calls.map(([flow]) => flow.interactive);
-}
+const opened: Message = { type: "opened" };
+const turnOn: Message = { type: "setEnabled", enabled: true };
+const turnOff: Message = { type: "setEnabled", enabled: false };
 
-function storeToken(expiresAt: number): void {
-  stored.googleToken = { value: "old-token", expiresAt };
+function signalOf(run: number): AbortSignal {
+  return vi.mocked(runPipeline).mock.calls[run][1];
 }
 
 beforeEach(async () => {
-  stored = {};
-  launchWebAuthFlow.mockReset().mockImplementation(async (flow) => succeed(flow));
+  local = {};
+  session = {};
+  finish = [];
+  vi.mocked(getOpenPage).mockReset().mockResolvedValue(PAGE);
+  vi.mocked(runPipeline)
+    .mockReset()
+    .mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
   vi.stubGlobal("chrome", {
-    identity: { getRedirectURL: () => REDIRECT_URL, launchWebAuthFlow },
-    storage: {
-      session: {
-        get: vi.fn(async (key: string) => ({ [key]: stored[key] })),
-        set: vi.fn(async (items: object) => void Object.assign(stored, items)),
-        remove: vi.fn(async (key: string) => void delete stored[key]),
+    storage: { local: stubArea(local), session: stubArea(session) },
+    runtime: {
+      onMessage: {
+        addListener: (
+          listener: (message: Message, sender: object, respond: () => void) => void,
+        ) => (send = (message) => listener(message, {}, () => {})),
       },
     },
-    runtime: {
-      onMessage: { addListener: (added: Listener) => (listener = added) },
-    },
   });
-  // Loaded again for every test, since it registers its listener on load.
+  // Loaded again for every test, since it remembers the current run.
   vi.resetModules();
   await import("../../src/background");
 });
 
-afterEach(() => {
-  vi.doUnmock("../../src/config");
-  vi.unstubAllGlobals();
+afterEach(() => vi.unstubAllGlobals());
+
+test("opening the popup starts a run on the open page", async () => {
+  await deliver(opened);
+  expect(runPipeline).toHaveBeenCalledOnce();
+  expect(vi.mocked(runPipeline).mock.calls[0][0]).toEqual(PAGE);
 });
 
-test("a valid stored token is reused", async () => {
-  storeToken(Date.now() + HOUR_MS);
-  expect(await ask("getToken")).toEqual({ token: "old-token" });
-  expect(attempts()).toEqual([]);
+test("nothing starts while the switch is off", async () => {
+  local.enabled = false;
+  await deliver(opened);
+  expect(getOpenPage).not.toHaveBeenCalled();
+  expect(runPipeline).not.toHaveBeenCalled();
 });
 
-test("an expired token is renewed silently first", async () => {
-  storeToken(Date.now() - 1);
-  expect(await ask("getToken")).toEqual({ token: "new-token" });
-  expect(attempts()).toEqual([false]);
-  expect(stored.googleToken).toMatchObject({ value: "new-token" });
+test("turning the switch on from off starts exactly one run", async () => {
+  local.enabled = false;
+  await deliver(turnOn, turnOn);
+  expect(local.enabled).toBe(true);
+  expect(runPipeline).toHaveBeenCalledOnce();
 });
 
-test("the sign-in window opens if silent renewal fails", async () => {
-  storeToken(Date.now() - 1);
-  launchWebAuthFlow.mockImplementation(async (flow) =>
-    flow.interactive
-      ? succeed(flow)
-      : redirect(flow, { error: "interaction_required" }),
-  );
-  expect(await ask("getToken")).toEqual({ token: "new-token" });
-  expect(attempts()).toEqual([false, true]);
+test("turning the switch off stops the run and clears its progress", async () => {
+  await deliver(opened);
+  session.progress = { codes: [] };
+  await deliver(turnOff);
+  expect(local.enabled).toBe(false);
+  expect(signalOf(0).aborted).toBe(true);
+  expect(session).toEqual({});
 });
 
-test("a wrong state value is rejected", async () => {
-  launchWebAuthFlow.mockImplementation(async (flow) =>
-    redirect(flow, { access_token: "x", expires_in: "3599", state: "wrong" }),
-  );
-  expect(await ask("getToken")).toEqual({
-    error: "Google sign-in failed: state mismatch",
+test("off right after opening leaves nothing running", async () => {
+  await deliver(opened, turnOff);
+  expect(vi.mocked(runPipeline).mock.calls.every(([, signal]) => signal.aborted)).toBe(true);
+});
+
+test("opening again during a run doesn't start a second one", async () => {
+  await deliver(opened, opened);
+  await deliver(opened);
+  expect(runPipeline).toHaveBeenCalledOnce();
+  expect(signalOf(0).aborted).toBe(false);
+});
+
+test("opening again after a run has ended starts a new one", async () => {
+  await deliver(opened);
+  finish[0]();
+  await settle();
+  await deliver(opened);
+  expect(runPipeline).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  ["another tab", OTHER_TAB],
+  ["another site in the same tab", { ...PAGE, url: "https://example.com/" }],
+])("opening on %s replaces the run", async (_title, page) => {
+  await deliver(opened);
+  vi.mocked(getOpenPage).mockResolvedValue(page);
+  await deliver(opened);
+  expect(signalOf(0).aborted).toBe(true);
+  expect(signalOf(1).aborted).toBe(false);
+
+  // The end of the old run must not be taken for the end of the new one.
+  finish[0]();
+  await settle();
+  await deliver(opened);
+  expect(runPipeline).toHaveBeenCalledTimes(2);
+});
+
+test("progress is saved for the popup", async () => {
+  await deliver(opened);
+  const progress = { domain: "github.com", codes: ["111111"] };
+  vi.mocked(runPipeline).mock.calls[0][2](progress);
+  await settle();
+  expect(session.progress).toEqual(progress);
+});
+
+test("a page that isn't a website is reported", async () => {
+  vi.mocked(getOpenPage).mockResolvedValue(undefined);
+  await deliver(opened);
+  expect(runPipeline).not.toHaveBeenCalled();
+  expect(session.progress).toEqual({
+    status: "This page can't be read.",
+    codes: [],
   });
-  expect(stored).toEqual({});
-});
-
-test("a google error is reported clearly", async () => {
-  launchWebAuthFlow.mockImplementation(async (flow) =>
-    redirect(flow, { error: "access_denied" }),
-  );
-  expect(await ask("getToken")).toEqual({
-    error: "Google sign-in failed: access_denied",
-  });
-  expect(stored).toEqual({});
-});
-
-test("forgetToken drops the stored token", async () => {
-  storeToken(Date.now() + HOUR_MS);
-  await ask("forgetToken");
-  expect(stored).toEqual({});
-});
-
-// There is no check for this yet (D-036). Change `test.fails` to `test` when
-// there is.
-test.fails("bug: a blank client id gives a clear error", async () => {
-  vi.doMock("../../src/config", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("../../src/config")>()),
-    GOOGLE_CLIENT_ID: "",
-  }));
-  vi.resetModules();
-  await import("../../src/background");
-  // What Chrome reports when Google shows an error page instead of a sign-in.
-  launchWebAuthFlow.mockRejectedValue(
-    new Error("Authorization page could not be loaded."),
-  );
-
-  const { error } = await ask("getToken");
-  expect(error).toMatch(/client id/i);
 });

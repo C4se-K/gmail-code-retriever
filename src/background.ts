@@ -1,91 +1,85 @@
-import { GMAIL_SCOPE, GOOGLE_CLIENT_ID } from "./config";
+import { getSiteName } from "./match";
+import { runPipeline } from "./pipeline";
+import {
+  ENABLED_KEY,
+  PROGRESS_KEY,
+  readEnabled,
+  type Message,
+  type Progress,
+} from "./state";
+import { getOpenPage } from "./tab";
+import { beginTimeline, logNote, logStatus } from "./timeline"; // TEMPORARY
 
-// Sign-in runs here because the popup closes when the sign-in window opens,
-// which would lose the result.
+// The work runs here because the popup is gone as soon as it closes.
 
-export type AuthRequest = { type: "getToken" } | { type: "forgetToken" };
-export type AuthResponse = { token?: string; error?: string };
-
-interface StoredToken {
-  value: string;
-  /** Epoch milliseconds. */
-  expiresAt: number;
+interface Run {
+  tabId: number;
+  site: string;
+  controller: AbortController;
 }
 
-const TOKEN_KEY = "googleToken";
-/** Renew early, so a token doesn't expire partway through a fetch. */
-const EXPIRY_MARGIN_MS = 60_000;
+let current: Run | undefined;
+/** Messages are handled one at a time, so quick clicks can't start two runs. */
+let queue: Promise<void> = Promise.resolve();
 
-let pendingSignIn: Promise<string> | undefined;
+function saveProgress(progress: Progress): Promise<void> {
+  return chrome.storage.session.set({ [PROGRESS_KEY]: progress });
+}
 
-async function signIn(interactive: boolean): Promise<string> {
-  const state = crypto.randomUUID();
-  const params = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID,
-    redirect_uri: chrome.identity.getRedirectURL(),
-    response_type: "token",
-    scope: GMAIL_SCOPE,
-    state,
+function stop(): void {
+  current?.controller.abort();
+  current = undefined;
+}
+
+/** Starts a run on the open page, unless one is already going there. */
+async function start(): Promise<void> {
+  const page = await getOpenPage();
+  if (!page) {
+    if (!current) {
+      await saveProgress({ status: "This page can't be read.", codes: [] });
+    }
+    return;
+  }
+  const site = getSiteName(page.url);
+  if (current?.tabId === page.tabId && current.site === site) return;
+
+  stop();
+  const controller = new AbortController();
+  const run: Run = { tabId: page.tabId, site, controller };
+  current = run;
+  beginTimeline(); // TEMPORARY
+  // Not awaited, so the switch still works during the run.
+  void runPipeline(page, controller.signal, (progress) => {
+    void saveProgress(progress);
+    logStatus(progress.error ? `error: ${progress.error}` : progress.status); // TEMPORARY
+  }).then(() => {
+    logNote("run ended"); // TEMPORARY
+    if (current === run) current = undefined;
   });
-  if (!interactive) params.set("prompt", "none");
-
-  const redirect = await chrome.identity.launchWebAuthFlow({
-    url: `https://accounts.google.com/o/oauth2/v2/auth?${params}`,
-    interactive,
-  });
-  if (!redirect) throw new Error("Google sign-in returned nothing");
-
-  // Google puts the result in the fragment, and some errors in the query.
-  const url = new URL(redirect);
-  const result = new URLSearchParams(url.hash.slice(1));
-  const error = result.get("error") ?? url.searchParams.get("error");
-  if (error) throw new Error(`Google sign-in failed: ${error}`);
-  if (result.get("state") !== state) {
-    throw new Error("Google sign-in failed: state mismatch");
-  }
-  const value = result.get("access_token");
-  if (!value) throw new Error("Google sign-in returned no token");
-
-  const expiresAt = Date.now() + Number(result.get("expires_in") ?? 0) * 1000;
-  const stored: StoredToken = { value, expiresAt };
-  await chrome.storage.session.set({ [TOKEN_KEY]: stored });
-  return value;
 }
 
-async function getToken(): Promise<string> {
-  const items = await chrome.storage.session.get(TOKEN_KEY);
-  const stored = items[TOKEN_KEY] as StoredToken | undefined;
-  if (stored && stored.expiresAt - EXPIRY_MARGIN_MS > Date.now()) {
-    return stored.value;
+async function handle(message: Message): Promise<void> {
+  const wasEnabled = await readEnabled();
+  if (message.type === "opened") {
+    logNote("extension clicked"); // TEMPORARY
+    if (wasEnabled) await start();
+    return;
   }
-  // Shared, so clicking again during sign-in doesn't open a second window.
-  pendingSignIn ??= signIn(false)
-    .catch(() => signIn(true))
-    .finally(() => {
-      pendingSignIn = undefined;
-    });
-  return pendingSignIn;
-}
-
-async function handle(request: AuthRequest): Promise<AuthResponse> {
-  if (request.type === "forgetToken") {
-    await chrome.storage.session.remove(TOKEN_KEY);
-    return {};
+  await chrome.storage.local.set({ [ENABLED_KEY]: message.enabled });
+  if (!message.enabled) {
+    stop();
+    await chrome.storage.session.remove(PROGRESS_KEY);
+  } else if (!wasEnabled) {
+    await start();
   }
-  return { token: await getToken() };
 }
 
 chrome.runtime.onMessage.addListener(
-  (
-    request: AuthRequest,
-    _sender,
-    sendResponse: (response: AuthResponse) => void,
-  ) => {
-    handle(request)
-      .catch((error: unknown) => ({
-        error: error instanceof Error ? error.message : String(error),
-      }))
-      .then(sendResponse);
-    return true; // Keeps the channel open for the async response.
+  (message: Message, _sender, sendResponse: () => void) => {
+    queue = queue
+      .then(() => handle(message))
+      .catch((error: unknown) => console.error(error));
+    // The popup reads the result from storage, so it doesn't have to wait.
+    sendResponse();
   },
 );

@@ -1,0 +1,36 @@
+import type { FillReport } from "./fill";
+
+// Shared by the background script, which does the work, and the popup, which
+// shows it.
+
+/** Sent by the popup. The answer is what gets saved below. */
+export type Message =
+  | { type: "opened" }
+  | { type: "setEnabled"; enabled: boolean };
+
+/** What the popup shows about a run. */
+export interface Progress {
+  domain?: string;
+  status?: string;
+  /** In the order they are tried. */
+  codes: string[];
+  /** What happened on the page with the last code tried. */
+  report?: FillReport;
+  error?: string;
+}
+
+/** In `chrome.storage.local`, so it survives a browser restart. */
+export const ENABLED_KEY = "enabled";
+/** In `chrome.storage.session`, so codes are never written to disk. */
+export const PROGRESS_KEY = "progress";
+
+/** On until it is turned off for the first time. */
+export async function readEnabled(): Promise<boolean> {
+  const items = await chrome.storage.local.get(ENABLED_KEY);
+  return items[ENABLED_KEY] !== false;
+}
+
+export async function readProgress(): Promise<Progress | undefined> {
+  const items = await chrome.storage.session.get(PROGRESS_KEY);
+  return items[PROGRESS_KEY] as Progress | undefined;
+}

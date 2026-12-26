@@ -1,5 +1,6 @@
-import type { AuthRequest, AuthResponse } from "./background";
+import { forgetToken, getToken } from "./auth";
 import { TIME_OFFSET_SECONDS } from "./config";
+import { isTimelineOn, logCheck, logReceived } from "./timeline"; // TEMPORARY
 
 const MESSAGES_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 /** Messages fetched at once, kept low to stay clear of Gmail's rate limits. */
@@ -29,23 +30,13 @@ interface MessageList {
   nextPageToken?: string;
 }
 
-function askBackground(request: AuthRequest): Promise<AuthResponse> {
-  return chrome.runtime.sendMessage(request);
-}
-
-async function getToken(): Promise<string> {
-  const { token, error } = await askBackground({ type: "getToken" });
-  if (!token) throw new Error(error ?? "Google sign-in returned no token");
-  return token;
-}
-
 async function getJson<T>(url: string, token: string): Promise<T> {
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
     // The token was rejected, so the next click has to sign in again.
-    if (response.status === 401) await askBackground({ type: "forgetToken" });
+    if (response.status === 401) await forgetToken();
     const body = await response.json().catch(() => null);
     const reason = body?.error?.message ?? response.statusText;
     throw new Error(`Gmail request failed (${response.status}): ${reason}`);
@@ -72,31 +63,44 @@ async function listMessageIds(query: string, token: string): Promise<string[]> {
 
 /**
  * Returns the full content of every received email, including spam, newer than
- * current time - timespanSeconds - TIME_OFFSET_SECONDS.
+ * current time - timespanSeconds - TIME_OFFSET_SECONDS. Emails already in
+ * `known` aren't downloaded again, and new ones are added to it.
  */
 export async function fetchRecentEmails(
   timespanSeconds: number,
+  known = new Map<string, GmailMessage>(),
 ): Promise<GmailMessage[]> {
   // Taken before sign-in, so time spent on the consent screen doesn't shift it.
   const nowSeconds = Math.floor(Date.now() / 1000);
   const cutoff = Math.floor(nowSeconds - timespanSeconds - TIME_OFFSET_SECONDS);
 
   const token = await getToken();
+  // TEMPORARY: the same moment without a search, to compare the two.
+  const plainList = isTimelineOn()
+    ? getJson<MessageList>(
+        `${MESSAGES_URL}?maxResults=10&includeSpamTrash=true`,
+        token,
+      ).catch(() => undefined)
+    : undefined;
   const ids = await listMessageIds(
     `after:${cutoff} -in:sent -in:drafts -in:trash`,
     token,
   );
-
-  const emails: GmailMessage[] = [];
-  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
-    const batch = ids.slice(i, i + BATCH_SIZE);
-    emails.push(
-      ...(await Promise.all(
-        batch.map((id) =>
-          getJson<GmailMessage>(`${MESSAGES_URL}/${id}?format=full`, token),
-        ),
-      )),
-    );
+  if (plainList) {
+    const list = await plainList;
+    logCheck(ids, list && (list.messages ?? []).map(({ id }) => id));
   }
-  return emails;
+
+  const missing = ids.filter((id) => !known.has(id));
+  for (let i = 0; i < missing.length; i += BATCH_SIZE) {
+    const batch = missing.slice(i, i + BATCH_SIZE);
+    const emails = await Promise.all(
+      batch.map((id) =>
+        getJson<GmailMessage>(`${MESSAGES_URL}/${id}?format=full`, token),
+      ),
+    );
+    batch.forEach((id, index) => known.set(id, emails[index]));
+    emails.forEach((email) => logReceived(email.id, email.internalDate)); // TEMPORARY
+  }
+  return ids.map((id) => known.get(id)!);
 }

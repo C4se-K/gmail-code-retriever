@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { fillCode, findField } from "../../src/fill";
-import { DEMO_BODY, stubTab } from "../helpers/page";
+import { DEMO_BODY, stubTab, TAB_ID } from "../helpers/page";
 
 function text(id: string): string {
   return document.getElementById(id)?.textContent ?? "";
@@ -45,7 +45,7 @@ describe.each(combinations)(
   "input: $layout, hints: $hints, submit: $submit",
   (settings) => {
     test("the generated code is accepted", async () => {
-      const report = await fillCode(generateCode(settings));
+      const report = await fillCode(TAB_ID, generateCode(settings));
       expect(text("result")).toBe("Code accepted");
       expect(report).toMatchObject({
         input: settings.layout,
@@ -58,7 +58,7 @@ describe.each(combinations)(
     test("a wrong code is refused", async () => {
       const code = generateCode(settings);
       const wrong = code.slice(0, 5) + ((Number(code[5]) + 1) % 10);
-      await fillCode(wrong);
+      await fillCode(TAB_ID, wrong);
       expect(text("result")).toBe("Wrong code");
     });
   },
@@ -66,7 +66,7 @@ describe.each(combinations)(
 
 test("findField reports the field without typing or clicking", async () => {
   const code = generateCode({ layout: "single", hints: "on", submit: "button" });
-  const report = await findField(code);
+  const report = await findField(TAB_ID, code);
   expect(report).toMatchObject({
     input: "single",
     button: "Verify",
@@ -79,8 +79,8 @@ test("findField reports the field without typing or clicking", async () => {
 
 test("an accepted code leaves no field behind, a wrong one does", async () => {
   const code = generateCode({ layout: "split", hints: "off", submit: "auto" });
-  await fillCode(code === "000000" ? "111111" : "000000");
-  expect((await findField(code)).input).toBe("split");
-  await fillCode(code);
-  expect((await findField(code)).input).toBeUndefined();
+  await fillCode(TAB_ID, code === "000000" ? "111111" : "000000");
+  expect((await findField(TAB_ID, code)).input).toBe("split");
+  await fillCode(TAB_ID, code);
+  expect((await findField(TAB_ID, code)).input).toBeUndefined();
 });
