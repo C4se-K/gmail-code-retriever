@@ -14,6 +14,7 @@ import { archiveEmail, fetchRecentEmails, type GmailMessage } from "./gmail";
 import { getSiteName, queueCodes, type QueuedCode } from "./match";
 import type { Progress } from "./state";
 import type { OpenPage } from "./tab";
+import { readSkipped, remember } from "./tried";
 
 export interface TryResult {
   /** Undefined if no code worked. */
@@ -88,11 +89,15 @@ async function isStillAsking(
   );
 }
 
-/** Tries the codes on the page in order, until the page accepts one. */
+/**
+ * Tries the codes on the page in order, until the page accepts one. Calls
+ * `onRejected` for each code that was submitted and that the page refused.
+ */
 export async function tryCodes(
   tabId: number,
   codes: string[],
   signal: AbortSignal,
+  onRejected?: (code: string) => Promise<void>,
 ): Promise<TryResult> {
   const rejected: string[] = [];
   let report: FillReport | undefined;
@@ -107,6 +112,9 @@ export async function tryCodes(
       return { accepted: code, rejected, report };
     }
     rejected.push(code);
+    // A button that wasn't clicked means the page may never have checked the
+    // code. Without a button, the page submits on its own.
+    if (report.clicked || report.button === undefined) await onRejected?.(code);
   }
   return { rejected, report };
 }
@@ -121,7 +129,8 @@ export async function runPipeline(
   signal: AbortSignal,
   onUpdate: (progress: Progress) => void,
 ): Promise<void> {
-  let progress: Progress = { domain: getSiteName(page.url), codes: [] };
+  const site = getSiteName(page.url);
+  let progress: Progress = { domain: site, codes: [] };
   function update(changes: Partial<Progress>): void {
     if (signal.aborted) return;
     progress = { ...progress, ...changes };
@@ -133,6 +142,7 @@ export async function runPipeline(
   let deadline: number | undefined;
   try {
     update({ status: "Searching emails…" });
+    const skipped = await readSkipped(site);
     while (true) {
       const startedAt = Date.now();
       // Read every time, since the boxes may appear after the click.
@@ -144,18 +154,31 @@ export async function runPipeline(
       deadline ??= Date.now() + POLL_DURATION_MS;
       update({ codes });
 
-      const untried = codes.filter((code) => !rejected.has(code));
+      const untried = queue.filter(
+        ({ emailId, code }) => !skipped.has(emailId) && !rejected.has(code),
+      );
+      function emailsWith(code: string): string[] {
+        return untried
+          .filter((queued) => queued.code === code)
+          .map(({ emailId }) => emailId);
+      }
       if (untried.length > 0) {
         update({ status: "Trying codes…" });
-        const result = await tryCodes(page.tabId, untried, signal);
+        const result = await tryCodes(
+          page.tabId,
+          untried.map(({ code }) => code),
+          signal,
+          (code) => remember(emailsWith(code), site),
+        );
         update({ report: result.report });
         if (result.accepted) {
           update({ status: `Accepted: ${result.accepted}` });
+          const sources = emailsWith(result.accepted);
+          await remember(sources);
           if (signal.aborted) return;
-          // If several emails have this code, the first is the one that was tried.
-          const source = queue.find(({ code }) => code === result.accepted)!;
           try {
-            await archiveEmail(source.emailId);
+            // If several emails have this code, the first is the one that was tried.
+            await archiveEmail(sources[0]);
           } catch (cause) {
             // Caught here, since the code was accepted all the same.
             update({

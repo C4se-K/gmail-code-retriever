@@ -18,6 +18,7 @@ import {
 } from "../../src/gmail";
 import { findCodes, runPipeline, tryCodes } from "../../src/pipeline";
 import type { Progress } from "../../src/state";
+import { readSkipped, remember } from "../../src/tried";
 
 vi.mock("../../src/fill", () => ({
   countSplitBoxes: vi.fn(),
@@ -27,6 +28,10 @@ vi.mock("../../src/fill", () => ({
 vi.mock("../../src/gmail", () => ({
   archiveEmail: vi.fn(),
   fetchRecentEmails: vi.fn(),
+}));
+vi.mock("../../src/tried", () => ({
+  readSkipped: vi.fn(),
+  remember: vi.fn(),
 }));
 
 const TAB_ID = 7;
@@ -77,6 +82,8 @@ beforeEach(() => {
   vi.mocked(findField).mockReset().mockResolvedValue(FIELD);
   vi.mocked(fetchRecentEmails).mockReset();
   vi.mocked(archiveEmail).mockReset().mockResolvedValue(undefined);
+  vi.mocked(readSkipped).mockReset().mockResolvedValue(new Set());
+  vi.mocked(remember).mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -389,6 +396,81 @@ describe("a whole run", () => {
       status: "Accepted: 111111",
       error: "Could not archive the email: No connection",
     });
+  });
+
+  test("a skipped email is shown, but its code is not tried", async () => {
+    vi.mocked(readSkipped).mockResolvedValue(new Set(["email-222222-2000"]));
+    serve([
+      email("a@example.com", "222222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(readSkipped).toHaveBeenCalledWith("example.com");
+    expect(triedCodes()).toEqual(["111111"]);
+    expect(updates.at(-1)?.codes).toEqual(["222222", "111111"]);
+  });
+
+  test("a new email with a skipped email's code is tried and archived", async () => {
+    // The skipped one is first in the queue, so it must not be archived instead.
+    vi.mocked(readSkipped).mockResolvedValue(new Set(["email-111111-1000"]));
+    serve([
+      email("a@example.com", "111111", 1000),
+      email("a@example.org", "111111", 2000),
+    ]);
+    vi.mocked(findField).mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["111111"]);
+    expect(vi.mocked(remember).mock.calls).toEqual([[["email-111111-2000"]]]);
+    expect(vi.mocked(archiveEmail).mock.calls).toEqual([["email-111111-2000"]]);
+  });
+
+  test("rejected emails are remembered for the site, accepted ones for all", async () => {
+    serve([
+      email("a@example.com", "222222", 3000),
+      email("a@example.com", "222222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    vi.mocked(findField)
+      .mockResolvedValueOnce(FIELD)
+      .mockResolvedValueOnce(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(vi.mocked(remember).mock.calls).toEqual([
+      [["email-222222-3000", "email-222222-2000"], "example.com"],
+      [["email-111111-1000"]],
+    ]);
+  });
+
+  test("a rejection is remembered even if the run is stopped after it", async () => {
+    serve([
+      email("a@example.com", "222222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    const run = start();
+    await vi.advanceTimersByTimeAsync(SUBMIT_WAIT_MS * 1.5);
+    controller.abort();
+    await run;
+    expect(vi.mocked(remember).mock.calls).toEqual([
+      [["email-222222-2000"], "example.com"],
+    ]);
+  });
+
+  test.each([
+    ["not remembered if the button wasn't clicked", "Verify", 0],
+    ["remembered if there is no button", undefined, 1],
+  ])("a rejected code is %s", async (_title, button, times) => {
+    vi.mocked(fillCode).mockResolvedValue({ ...FILLED, clicked: false, button });
+    serve([email("a@example.com", "111111")]);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["111111"]);
+    expect(remember).toHaveBeenCalledTimes(times);
   });
 
   test("an error ends the run and is shown", async () => {

@@ -50,6 +50,8 @@ No sender belongs to `localhost`, so this also checks that unconfirmed codes are
 | Check | Steps | Expected | Result |
 |---|---|---|---|
 | Older code on the demo page. | Press Test on the demo page. From a second email account, send yourself "Your code is" with that code, then a newer email with a wrong code. Then click the extension. | The wrong code is tried first, then the older one. The page shows "Code accepted". | |
+| Accepted code isn't tried again. | On the demo page, get a code accepted as above. Within 10 minutes, press Test again and click the extension. | The old code is listed in the popup, but not filled in. | |
+| Rejected code isn't tried again. | Press Test on the demo page and send yourself a wrong code. Click the extension and wait until it gives up. Click it again, then send the right code within 30 seconds. | The wrong code is listed, but not filled in a second time. The right code is filled in, and the page shows "Code accepted". | |
 | Confirmed before unconfirmed. | On a real site, click send code and wait for the email. From a second email account, send yourself "Your code is 000000". Then click the extension. | The site's own code is first in the list, although it is older, and is tried first. | |
 | One real code request from a real site. | On the site, click send code and wait for the email. Then click the extension. | The popup shows the site's domain. The code is found, filled in and accepted by the site. | |
 

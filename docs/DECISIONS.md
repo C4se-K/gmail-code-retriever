@@ -538,3 +538,12 @@
 - Context: `demo/index.html` and `demo/demo.js`.
 - Why: Selecting and copying the code by hand for every test is tedious (inferred).
 - Rejected: No alternatives were discussed.
+
+## D-067
+- Decision: A code that was already accepted, or already rejected on the same site, is not tried again on later clicks. Older codes that were never tried stay a fallback, as in D-039.
+- I said: "wait, who said to try the wrong codes from the previous attempts?", then picked "Never retry dead codes" from the options offered.
+- You had: Remembered rejected codes only within one run, so the next click tried them again. Accepted codes came back too, since the search includes archived emails.
+- Intent: Make the extension faster (inferred).
+- Context: `src/pipeline.ts`, while looking into why the extension feels slow. The plan I approved remembers the emails, not the codes, until the browser closes, and still lists skipped codes in the popup.
+- Why: Each wrong code costs about 2 seconds and will almost certainly fail again (inferred).
+- Rejected: Checking Gmail between codes, looking back 2 minutes instead of 10, and keeping it as it was; reasons not stated.
