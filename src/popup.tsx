@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { FillReport } from "./fill";
 import {
   ENABLED_KEY,
   PROGRESS_KEY,
@@ -14,44 +13,62 @@ function send(message: Message): void {
   void chrome.runtime.sendMessage(message);
 }
 
-function describeButton({ button, filled, clicked }: FillReport): string {
-  if (button === undefined) return "none";
-  const name = button ? `"${button}"` : "no text";
-  if (clicked) return `${name}, clicked`;
-  return filled ? `${name}, not clickable` : `${name}, not clicked`;
+function Spinner() {
+  return <div className="spinner" role="status" aria-label="Looking for a code" />;
 }
 
-function Report({ report }: { report: FillReport }) {
-  if (!report.input) return <p>No code field found on this page.</p>;
+function Code({ code }: { code: string }) {
+  const [label, setLabel] = useState("Copy");
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setLabel("Copied");
+    } catch {
+      setLabel("Copy failed");
+    }
+  }
+
   return (
-    <ul>
-      <li>
-        Input: {report.input}
-        {report.input === "split" && `, ${report.boxes} boxes`}
-      </li>
-      <li>Hints: {report.hints ? "found" : "none"}</li>
-      <li>Filled: {report.filled ? "yes" : "no"}</li>
-      <li>Verify button: {describeButton(report)}</li>
-    </ul>
+    <div className="code">
+      <output>{code}</output>
+      <button type="button" onClick={() => void copy()}>
+        {label}
+      </button>
+    </div>
   );
 }
 
-function Run({ progress }: { progress: Progress }) {
-  const { domain, status, codes, report, error } = progress;
+function Warning({ text }: { text: string }) {
   return (
-    <>
-      {domain && <p>Domain: {domain}</p>}
-      {status && <p role="status">{status}</p>}
-      {codes.length > 0 && (
-        <ul aria-label="Codes, in the order they are tried">
-          {codes.map((code, index) => (
-            <li key={index}>{code}</li>
-          ))}
-        </ul>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {report && <Report report={report} />}
-    </>
+    <p className="warning" role="alert">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 3 22 20H2Z"
+          fill="#fbbc04"
+          stroke="#fbbc04"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <path d="M12 9v5M12 17v.01" stroke="#202124" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      <span>{text}</span>
+    </p>
+  );
+}
+
+/** `progress` is undefined until the run has started. */
+function Run({ progress = { codes: [] } }: { progress?: Progress }) {
+  const { code, error, timedOut } = progress;
+  const isWorking = code === undefined && !error && !timedOut;
+  return (
+    <div className="run">
+      {isWorking && <Spinner />}
+      {/* The key resets the button when a newer code takes over. */}
+      {code !== undefined && <Code key={code} code={code} />}
+      {error && <Warning text={error} />}
+      {timedOut && code === undefined && <Warning text="Failed to find code" />}
+    </div>
   );
 }
 
@@ -82,21 +99,25 @@ function Popup() {
     return () => chrome.storage.onChanged.removeListener(handleChange);
   }, []);
 
+  function handleSwitch(isOn: boolean) {
+    // Set here too, so the slider moves without waiting for the background.
+    setEnabled(isOn);
+    send({ type: "setEnabled", enabled: isOn });
+  }
+
   if (enabled === undefined) return null;
   return (
     <>
-      <label>
+      <label className="switch">
         <input
           type="checkbox"
           role="switch"
           checked={enabled}
-          onChange={(event) =>
-            send({ type: "setEnabled", enabled: event.target.checked })
-          }
+          onChange={(event) => handleSwitch(event.target.checked)}
         />
         {enabled ? "On" : "Off"}
       </label>
-      {enabled && progress && <Run progress={progress} />}
+      {enabled && <Run progress={progress} />}
     </>
   );
 }

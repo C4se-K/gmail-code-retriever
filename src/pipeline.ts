@@ -156,7 +156,7 @@ export async function runPipeline(
     { code, report }: FilledCode,
     emailIds: string[],
   ): Promise<void> {
-    update({ status: `Accepted: ${code}`, report });
+    update({ status: `Accepted: ${code}`, code, report });
     await remember(emailIds);
     if (signal.aborted) return;
     try {
@@ -209,7 +209,7 @@ export async function runPipeline(
       }
 
       if (untried.length > 0) {
-        update({ status: "Trying codes…" });
+        update({ status: "Trying codes…", code: untried[0].code });
         const result = await tryCodes(
           page.tabId,
           untried.map(({ code }) => code),
@@ -249,6 +249,7 @@ export async function runPipeline(
         progress.codes.length > 0
           ? "None of the codes worked."
           : "No code in the last 10 minutes.",
+      timedOut: true,
     });
   } catch (cause) {
     update({

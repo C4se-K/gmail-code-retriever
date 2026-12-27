@@ -581,3 +581,135 @@
 - Context: `TRY_OLDER_CODES` in `src/config.ts`, used in `src/pipeline.ts`, after testing on Nike.
 - Why: Older codes rarely work, and on a slow site they can be typed over the right one (inferred).
 - Rejected: Deleting the fallback, because it is only turned off for now. Still trying the newest code from each other sender when none matches the site; reason not stated.
+
+## D-072
+- Decision: The popup no longer shows the readouts: the field report, the domain, the status line and the list of codes. Their code is kept in the project, but not in the build. Reverses D-055, and the part of D-027 about showing the report.
+- I said: "remove the readouts of the stats of the type of the content. dont delete or save the code somewhere for later, but make sure it doesnt appear in the current build." For the domain and status line, I picked "Hide all of them" from the options offered.
+- Intent: Touch up how the popup looks, now that v1 is functional.
+- Context: `src/popup.tsx`. The readouts move to `src/readout.tsx`.
+- Why: They were for checking the work during development (inferred).
+- Rejected: Keeping the domain, and hiding only the field report; reasons not stated.
+
+## D-073
+- Decision: While the extension is working, the popup shows a slowly spinning ring with an empty center, cut out from 0 to 60 degrees.
+- I said: "create an animation of a spinning circle with an empty center." and "the spin speed should be slow."
+- Intent: Show that the extension is working (inferred).
+- Context: `src/popup.tsx` and `src/popup.css`. The plan I approved has one turn every 2.5 seconds.
+- Why: The gap is there "so movement can be percieved."
+- Rejected: No alternatives were discussed.
+
+## D-074
+- Decision: If no code is found after 40 seconds, the spinner is replaced by a yellow triangle and "Failed to find code".
+- I said: "when a code is not found after 40 seconds, replace the spinner with a text that says failed to find code, with a yellow triangle."
+- Intent: Make it clear that the search is over (inferred).
+- Context: `src/popup.tsx`. The plan I approved uses the 40 seconds from D-070, counted from the end of the first search.
+- Why: not stated.
+- Rejected: No alternatives were discussed.
+
+## D-075
+- Decision: A code that was found stays visible and can be copied, even if the site hasn't accepted it when the run ends.
+- I said: Picked "Show code and copy button" from the options offered.
+- Intent: Still be able to enter the code by hand (inferred).
+- Context: What counts as a failure for D-074.
+- Why: A code was found, so "Failed to find code" would be wrong (inferred).
+- Rejected: Showing the failure message unless the site accepted the code; reason not stated.
+
+## D-076
+- Decision: The code replaces the spinner as soon as it is found, not once the site has accepted it.
+- I said: Picked "As soon as it is found" from the options offered.
+- Intent: Be able to copy the code right away (inferred).
+- Context: `src/pipeline.ts` and `src/popup.tsx`.
+- Why: not stated.
+- Rejected: Waiting until the site accepts it; reason not stated.
+
+## D-077
+- Decision: A run that stops for another reason shows the same yellow triangle, with the actual reason as its text.
+- I said: Picked "Triangle with the reason" from the options offered.
+- Intent: Know what went wrong, such as a failed sign-in (inferred).
+- Context: `src/popup.tsx`.
+- Why: not stated.
+- Rejected: Always showing "Failed to find code"; reason not stated.
+
+## D-078
+- Decision: A button to the right of the code copies it.
+- I said: "have a button to the right of it that lets the user copy the code manually."
+- Intent: Have a fallback when the autofill fails (inferred).
+- Context: `src/popup.tsx`.
+- Why: The project overview asks for a copyable code in case something fails (inferred).
+- Rejected: No alternatives were discussed.
+
+## D-079
+- Decision: The on/off switch is a slider that moves from one end to the other, with an animation when clicked.
+- I said: "the on off toggle switch should be a slider that moves from one end to the other, and animates so when clicked."
+- Intent: Touch up how the popup looks.
+- Context: The switch from D-057, `src/popup.tsx` and `src/popup.css`.
+- Why: not stated.
+- Rejected: No alternatives were discussed.
+
+## D-080
+- Decision: The popup keeps its size and gets a charcoal backdrop. The slider is lime green, with a knob in a slightly lighter gray than the backdrop.
+- I said: "keep the current size. i think its good." and "the slider should be lime green with the button being a slightly lighter gray than the background."
+- You had: A white popup with a blue slider and a white knob.
+- Intent: Touch up how the popup looks.
+- Context: `src/popup.css`, after D-072 to D-079 were built.
+- Why: not stated.
+- Rejected: The white and blue version; reason not stated.
+
+## D-081
+- Decision: The code is shown in its own box, in the same gray as the slider's knob, with the numbers in the slider's lime green.
+- I said: "when the numbers are displayed, make them appear in a box of their own, a lighter gray box, same as the slider ball."
+- Intent: Make the code stand out (inferred).
+- Context: `src/popup.css`.
+- Why: not stated.
+- Rejected: No alternatives were discussed.
+
+## D-082
+- Decision: Rounder corners apply to the parts inside the popup: the code box and the Copy button.
+- I said: "make the corners more round", then picked "Everything inside" from the options offered.
+- Intent: Give the popup a softer look (inferred).
+- Context: `src/popup.css`. The browser draws the popup's outer corners, so an extension can't change them.
+- Why: not stated.
+- Rejected: A rounded charcoal panel inside the popup, because the browser's own background would show in the corners (inferred).
+
+## D-083
+- Decision: The lime green is the bright `#A3E635`.
+- I said: Picked "Bright lime #A3E635" from the options offered.
+- Intent: Keep the numbers easy to read on gray (inferred).
+- Context: `src/popup.css`.
+- Why: not stated.
+- Rejected: Classic lime green `#32CD32`, because it has less contrast on gray (inferred).
+
+## D-084
+- Decision: The spinner and the text of the Copy button are lime green too.
+- I said: Picked "Both lime green" from the options offered.
+- Intent: Have one accent color (inferred).
+- Context: `src/popup.css`. Both were blue.
+- Why: not stated.
+- Rejected: Light gray for the Copy button, or for both; reasons not stated.
+
+## D-085
+- Decision: The popup itself gets rounded corners and a moderately thick border, in the same gray as the box around the code. Extends D-082, which rounded only the parts inside.
+- I said: "make the corners of the extension itself rounded too. and give it a moderately thick border of the same light gray as the box."
+- You had: A charcoal backdrop that filled the popup up to the browser's own edge.
+- Intent: Give the whole popup the same rounded look as the parts inside (inferred).
+- Context: `src/popup.css`. The plan I approved has a 4px border and fills the corners outside the curve with the same gray, since the browser draws the outermost edge.
+- Why: not stated.
+- Rejected: No alternatives were discussed.
+
+## D-086
+- Decision: The corners outside the popup's rounded border are slightly darker than the charcoal, so the popup looks round. Reverses the part of D-085 that filled them with the border's gray.
+- I said: "you give the illusion of the whole thing being round by simply making the edges a slightly darker gray than the charcoal."
+- You had: Filled the corners with the same gray as the border, so the outline still looked square.
+- Intent: "i want it to look round."
+- Context: `src/popup.css`. The plan I approved keeps the border light gray and makes the curve larger, from 16px to 20px.
+- Why: The browser draws the popup's real corners, so roundness can only be suggested with color (inferred).
+- Rejected: Corners in the border's gray, because the border and the corners blend together (inferred).
+
+## D-087
+- Decision: The popup's corners depend on the browser's mode. In dark mode they are slightly darker than the charcoal, as in D-086. In light mode they are slightly lighter than the box around the code.
+- I said: "if its dark mode, a slightly darker gray, as is right now. if its light mode, then its a slightly lighter gray than the box around the numbers."
+- You had: The same dark corners in both modes.
+- Intent: Keep the popup looking round in light mode too (inferred).
+- Context: `src/popup.css`. Everything else keeps its colors in both modes.
+- Why: Dark corners only blend in when the browser around them is dark (inferred).
+- Rejected: No alternatives were discussed.

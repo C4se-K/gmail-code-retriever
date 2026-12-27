@@ -145,7 +145,7 @@ test("a page that isn't a website is reported", async () => {
   await deliver(opened);
   expect(runPipeline).not.toHaveBeenCalled();
   expect(session.progress).toEqual({
-    status: "This page can't be read.",
+    error: "This page can't be read.",
     codes: [],
   });
 });

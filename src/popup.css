@@ -1,0 +1,173 @@
+:root {
+  --backdrop: #36393d;
+  /* Outside the rounded border. Fits the browser's mode, so the popup itself
+     looks round. This one is for dark mode. */
+  --corner: #2a2c30;
+  /* The slider's knob, the box around the code and the popup's border. */
+  --raised: #4b4f55;
+  /* Darker than the backdrop, so the knob stays visible. */
+  --track-off: #202225;
+  --border: #63686f;
+  --accent: #a3e635;
+  --text: #e8eaed;
+  --radius: 20px;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --corner: #5f646b;
+  }
+}
+
+/* The browser draws the popup's real corners, so they can't be rounded. This
+   colors the area between them and the rounded border. The rest has the border's
+   color, since the window can be a fraction of a pixel larger than the body. */
+html {
+  --square: linear-gradient(var(--corner), var(--corner));
+  background-color: var(--raised);
+  background-image: var(--square), var(--square), var(--square), var(--square);
+  background-position: top left, top right, bottom left, bottom right;
+  background-size: var(--radius) var(--radius);
+  background-repeat: no-repeat;
+  /* Measured from the window, not from the body. */
+  background-attachment: fixed;
+}
+
+body {
+  box-sizing: border-box;
+  width: 240px;
+  margin: 0;
+  padding: 8px;
+  border: 4px solid var(--raised);
+  border-radius: var(--radius);
+  background: var(--backdrop);
+  color: var(--text);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+/* Switch */
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.switch input {
+  appearance: none;
+  box-sizing: border-box;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  padding: 2px;
+  border-radius: 11px;
+  background: var(--track-off);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.switch input::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--raised);
+  transition: transform 0.2s ease;
+}
+
+.switch input:checked {
+  background: var(--accent);
+}
+
+.switch input:checked::before {
+  transform: translateX(18px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The same height for every state, so the popup doesn't jump. */
+.run {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+  margin-top: 8px;
+}
+
+/* Spinner: a ring with 0 to 60 degrees cut out, so the turning is visible. */
+
+.spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: conic-gradient(transparent 60deg, var(--accent) 60deg);
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 5px),
+    #000 calc(100% - 4px)
+  );
+  animation: spin 2.5s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Code */
+
+.code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.code output {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+
+.code button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.code button:hover {
+  background: var(--raised);
+}
+
+/* Warning */
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.warning svg {
+  flex: none;
+}

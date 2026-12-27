@@ -36,7 +36,7 @@ async function start(): Promise<void> {
   const page = await getOpenPage();
   if (!page) {
     if (!current) {
-      await saveProgress({ status: "This page can't be read.", codes: [] });
+      await saveProgress({ error: "This page can't be read.", codes: [] });
     }
     return;
   }

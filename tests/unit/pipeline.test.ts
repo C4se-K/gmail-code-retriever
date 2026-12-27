@@ -221,8 +221,21 @@ describe("a whole run", () => {
       domain: "example.com",
       status: "Accepted: 111111",
       codes: ["111111"],
+      code: "111111",
       report: FILLED,
     });
+  });
+
+  test("the code is passed on as soon as it is found", async () => {
+    serve([email("a@example.com", "111111")]);
+    const run = start();
+    await vi.advanceTimersByTimeAsync(SUBMIT_WAIT_MS / 2);
+    expect(updates.at(-1)).toMatchObject({
+      status: "Trying codes…",
+      code: "111111",
+    });
+    controller.abort();
+    await run;
   });
 
   test("checks every second for 20 seconds, every 2 until 40, then gives up", async () => {
@@ -241,6 +254,9 @@ describe("a whole run", () => {
       ...Array.from({ length: 11 }, (_, i) => 20_000 + i * 2000),
     ]);
     expect(updates.at(-1)?.status).toBe("No code in the last 10 minutes.");
+    expect(updates.at(-1)?.code).toBeUndefined();
+    // Only the last update says that the time is up.
+    expect(updates.filter(({ timedOut }) => timedOut)).toEqual([updates.at(-1)]);
   });
 
   test("a slow first search, such as a sign-in, doesn't use up the time", async () => {
@@ -264,7 +280,12 @@ describe("a whole run", () => {
     await vi.runAllTimersAsync();
     await run;
     expect(triedCodes()).toEqual(["111111", "222222"]);
-    expect(updates.at(-1)?.status).toBe("None of the codes worked.");
+    // The code stays, so it can still be copied.
+    expect(updates.at(-1)).toMatchObject({
+      status: "None of the codes worked.",
+      code: "222222",
+      timedOut: true,
+    });
   });
 
   test("a code is tried again if the page had no field for it yet", async () => {
@@ -629,6 +650,8 @@ describe("a whole run", () => {
       await vi.runAllTimersAsync();
       await run;
       expect(fillCode).not.toHaveBeenCalled();
+      expect(updates.every(({ code }) => code === undefined)).toBe(true);
+      expect(updates.at(-1)?.timedOut).toBe(true);
     });
 
     test("a newer code that arrives later is tried and archived", async () => {
