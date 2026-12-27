@@ -5,6 +5,7 @@ import {
   POLL_INTERVAL_MS,
   SCAN_RANGE_SECONDS,
   SUBMIT_WAIT_MS,
+  TRY_OLDER_CODES,
 } from "./config";
 import {
   countSplitBoxes,
@@ -186,7 +187,9 @@ export async function runPipeline(
       clockStart ??= Date.now();
       update({ codes });
 
-      const untried = queue.filter(
+      // Cut before filtering, so a used code isn't replaced by an older one.
+      const allowed = TRY_OLDER_CODES ? queue : queue.slice(0, 1);
+      const untried = allowed.filter(
         ({ emailId, code }) => !skipped.has(emailId) && !rejected.has(code),
       );
       function emailsWith(code: string): string[] {

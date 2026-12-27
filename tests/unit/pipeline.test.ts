@@ -22,6 +22,13 @@ import { findCodes, runPipeline, tryCodes } from "../../src/pipeline";
 import type { Progress } from "../../src/state";
 import { readSkipped, remember } from "../../src/tried";
 
+const settings = vi.hoisted(() => ({ tryOlderCodes: true }));
+vi.mock("../../src/config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/config")>()),
+  get TRY_OLDER_CODES() {
+    return settings.tryOlderCodes;
+  },
+}));
 vi.mock("../../src/fill", () => ({
   countSplitBoxes: vi.fn(),
   fillCode: vi.fn(),
@@ -78,6 +85,7 @@ function triedCodes(): string[] {
 }
 
 beforeEach(() => {
+  settings.tryOlderCodes = true;
   vi.useFakeTimers();
   vi.mocked(countSplitBoxes).mockReset().mockResolvedValue(undefined);
   vi.mocked(fillCode).mockReset().mockResolvedValue(FILLED);
@@ -569,6 +577,76 @@ describe("a whole run", () => {
     await run;
     expect(triedCodes()).toEqual(["111111"]);
     expect(remember).toHaveBeenCalledTimes(times);
+  });
+
+  describe("with older codes turned off", () => {
+    beforeEach(() => {
+      settings.tryOlderCodes = false;
+    });
+
+    test("this is how the extension is built", async () => {
+      const config = await vi.importActual<typeof import("../../src/config")>(
+        "../../src/config",
+      );
+      expect(config.TRY_OLDER_CODES).toBe(false);
+    });
+
+    test("only the newest code is tried, but all are listed", async () => {
+      serve([
+        email("a@example.com", "222222", 2000),
+        email("a@example.com", "111111", 1000),
+      ]);
+      const run = start();
+      await vi.runAllTimersAsync();
+      await run;
+      expect(searches.length).toBeGreaterThan(1);
+      expect(triedCodes()).toEqual(["222222"]);
+      expect(updates.at(-1)).toMatchObject({
+        status: "None of the codes worked.",
+        codes: ["222222", "111111"],
+      });
+      expect(archiveEmail).not.toHaveBeenCalled();
+    });
+
+    test("the site's own code is tried, not a newer one from elsewhere", async () => {
+      serve([
+        email("a@example.org", "222222", 2000),
+        email("a@example.com", "111111", 1000),
+      ]);
+      const run = start();
+      await vi.runAllTimersAsync();
+      await run;
+      expect(triedCodes()).toEqual(["111111"]);
+    });
+
+    test("a used code isn't replaced by an older one", async () => {
+      vi.mocked(readSkipped).mockResolvedValue(new Set(["email-222222-2000"]));
+      serve([
+        email("a@example.com", "222222", 2000),
+        email("a@example.com", "111111", 1000),
+      ]);
+      const run = start();
+      await vi.runAllTimersAsync();
+      await run;
+      expect(fillCode).not.toHaveBeenCalled();
+    });
+
+    test("a newer code that arrives later is tried and archived", async () => {
+      const old = email("a@example.com", "111111", 1000);
+      serve([old], [email("a@example.com", "222222", 2000), old]);
+      // The old code fails, also when looked at again before the new one.
+      vi.mocked(findField)
+        .mockResolvedValueOnce(FIELD)
+        .mockResolvedValueOnce(FIELD)
+        .mockResolvedValue(NO_FIELD);
+      const run = start();
+      await vi.runAllTimersAsync();
+      await run;
+      expect(triedCodes()).toEqual(["111111", "222222"]);
+      expect(vi.mocked(archiveEmail).mock.calls).toEqual([
+        ["email-222222-2000"],
+      ]);
+    });
   });
 
   test("an error ends the run and is shown", async () => {

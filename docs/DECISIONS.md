@@ -572,3 +572,12 @@
 - Context: `src/pipeline.ts` and the timing values in `src/config.ts`. The plan I approved counts the time from the end of the first search, as before.
 - Why: not stated.
 - Rejected: Every 2 seconds for 30 seconds, from D-059; reason not stated.
+
+## D-071
+- Decision: Trying older codes is turned off for now, but the code for it stays. Only the first code in the list is tried, until a newer one takes its place. Reverses the fallback part of D-039.
+- I said: "do you have to check past codes? im not sure it has merit", then "for now, stop the part that checks old codes. just turn it off. dont delete it."
+- You had: Tried the older codes one by one when the newest hadn't worked after 2 seconds.
+- Intent: Only try the code that was just requested (inferred).
+- Context: `TRY_OLDER_CODES` in `src/config.ts`, used in `src/pipeline.ts`, after testing on Nike.
+- Why: Older codes rarely work, and on a slow site they can be typed over the right one (inferred).
+- Rejected: Deleting the fallback, because it is only turned off for now. Still trying the newest code from each other sender when none matches the site; reason not stated.

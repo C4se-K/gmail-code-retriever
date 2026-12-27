@@ -22,6 +22,12 @@ export const POLL_DURATION_MS = 40_000;
  */
 export const SUBMIT_WAIT_MS = 2000;
 
+/**
+ * Whether to try the older codes when the first one doesn't work. Off, since
+ * sites usually cancel old codes, and one could be typed over the right code.
+ */
+export const TRY_OLDER_CODES: boolean = false;
+
 /** Google "Web application" OAuth client. Not a secret. */
 export const GOOGLE_CLIENT_ID =
   "570334962048-fnv52gkt0pkjjhjmd2b2k4lkh23qqt5f.apps.googleusercontent.com";
