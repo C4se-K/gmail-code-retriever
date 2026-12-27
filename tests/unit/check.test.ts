@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { findCode, getSender } from "../../src/check";
+import type { GmailMessage } from "../../src/gmail";
 import { readEml } from "../helpers/eml";
 
 const FIXTURES = join(import.meta.dirname, "../fixtures");
@@ -81,6 +82,41 @@ describe("synthetic emails", () => {
     expect(data).toContain("-");
     expect(data).toContain("_");
     expect(findCodeIn(path)).toBe("739105");
+  });
+});
+
+describe("wording", () => {
+  test.each([
+    ["Your verification code is 123456", "123456"],
+    ["Your code expires in 10 minutes: 123456", "123456"],
+    ["Your one-time passcode is 123456", "123456"],
+    ["Your OTP is 123456", "123456"],
+    ["Your one-time password is 123456", "123456"],
+    ["Your one-time PIN: 123456", "123456"],
+    ["Your access codes: 123456", "123456"],
+    ["123456 is the code to sign in", "123456"],
+    ["Use 123456 as your verification code", "123456"],
+    ["Use 123456 as your code. Order 88112233", "123456"],
+    // A year is only a code right after the word.
+    ["Your code is 2026", "2026"],
+    ["Your PIN: 1984", "1984"],
+    ["Enter 123456 as the code to continue. Copyright 2026", "123456"],
+    ["Never share this code. Copyright 2026. Your code: 482913", "482913"],
+    ["Use promo code at checkout before 2027", undefined],
+    ["Your code: 123 456. Copyright 2026", undefined],
+    // Numbers without a word for a code.
+    ["Reset your password. Ticket 123456", undefined],
+    ["Shipping to 94107, order 88112233", undefined],
+  ])("%s", (text, code) => {
+    const data = Buffer.from(text).toString("base64url");
+    const email: GmailMessage = {
+      id: "1",
+      threadId: "1",
+      snippet: "",
+      internalDate: "0",
+      payload: { mimeType: "text/plain", body: { size: text.length, data } },
+    };
+    expect(findCode(email)).toBe(code);
   });
 });
 

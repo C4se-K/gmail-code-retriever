@@ -547,3 +547,11 @@
 - Context: `src/pipeline.ts`, while looking into why the extension feels slow. The plan I approved remembers the emails, not the codes, until the browser closes, and still lists skipped codes in the popup.
 - Why: Each wrong code costs about 2 seconds and will almost certainly fail again (inferred).
 - Rejected: Checking Gmail between codes, looking back 2 minutes instead of 10, and keeping it as it was; reasons not stated.
+
+## D-068
+- Decision: The next step is to widen the code search, so it also recognises OTP, passcode, PIN, one-time password and "Use 123456 as your code", and doesn't take a year for a code.
+- I said: Picked "Widen code search" from the options offered, then approved the plan.
+- Intent: Find the code in commonly worded emails (inferred).
+- Context: `src/check.ts`, after an evaluation of the build in which 10 of 11 made-up sentences gave the wrong result. The plan I approved leaves the known limitations from D-033 as they are.
+- Why: No later step can work if the code isn't found (inferred).
+- Rejected: Doing one of these first: finding out why late emails are missed, or making runs cope with slow sites and failed Gmail requests; reasons not stated.

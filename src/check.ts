@@ -5,11 +5,20 @@ export interface Sender {
   domain: string;
 }
 
-/** The digits that follow the word "code", as in "Your code: 123456". */
-const CODE_AFTER_WORD = /\bcode\b\D{0,60}?(?<![\w-])(\d{4,8})(?![\w-])/i;
-/** The other order, as in "123456 is your code". */
-const CODE_BEFORE_WORD =
-  /(?<![\w-])(\d{4,8})(?![\w-])\s+is your\b\D{0,40}?\bcode\b/i;
+const CODE_WORD = String.raw`\b(?:(?:pass)?codes?|otp|pin|one[- ]time password)\b`;
+const CODE = String.raw`(?<![\w-])(\d{4,8})(?![\w-])`;
+const YEAR = String.raw`(?:19|20)\d{2}(?!\d)`;
+const DURATION = String.raw`\d{1,3}\s?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)\b`;
+
+/** In the order they are tried, the clearest wording first. */
+const CODE_PATTERNS = [
+  // "123456 is your code", "Use 123456 as your verification code"
+  String.raw`${CODE}\s+(?:is|as) (?:your|the)\b\D{0,40}?${CODE_WORD}`,
+  // "Your code: 123456". This close to the word, even 2026 is a code.
+  String.raw`${CODE_WORD}(?: is)?\s?:?\s?${CODE}`,
+  // "Your code expires in 10 minutes: 123456"
+  String.raw`${CODE_WORD}(?:${DURATION}|\D){0,60}?(?!${YEAR})${CODE}`,
+].map((pattern) => new RegExp(pattern, "i"));
 
 function getHeader(email: GmailMessage, name: string): string {
   const header = email.payload.headers?.find(
@@ -62,8 +71,10 @@ export function findCode(email: GmailMessage): string | undefined {
   for (const text of texts) {
     // Collapsed, so layout doesn't count towards the distance to "code".
     const line = text.replace(/\s+/g, " ");
-    const match = line.match(CODE_AFTER_WORD) ?? line.match(CODE_BEFORE_WORD);
-    if (match) return match[1];
+    for (const pattern of CODE_PATTERNS) {
+      const match = line.match(pattern);
+      if (match) return match[1];
+    }
   }
   return undefined;
 }
