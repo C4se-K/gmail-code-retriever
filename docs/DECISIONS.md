@@ -738,3 +738,45 @@
 - Context: `src/popup.tsx`.
 - Why: not stated.
 - Rejected: Going back to the squares after 2 seconds, and an icon that never changes; reasons not stated.
+
+## D-091
+- Decision: The extension is meant to be usable by anyone, publicly. Ends D-065. The first stage uses my Google client without Google's review, which allows up to 100 people.
+- I said: "how do i make this so that its setup is relateively easy for someone who intends to use it.", then picked "Anyone, publicly" from the options offered.
+- You had: Recommended friends and testers only, under 100 people.
+- Intent: Make the setup easy for someone who wants to use it.
+- Context: Before this, only I could sign in. The plan I approved gives every copy the same extension ID, so Google accepts them all.
+- Why: not stated.
+- Rejected: Staying with friends and testers, and letting developers create their own Google client; reasons not stated.
+
+## D-092
+- Decision: People install it from a zip with the finished build first. The Chrome Web Store comes later.
+- I said: Picked "Zip first, store later" from the options offered.
+- Intent: Get it working for a few people before the store's review (inferred).
+- Context: How to share the extension from D-091.
+- Why: not stated.
+- Rejected: Going to the store right away, and only ever using a zip; reasons not stated.
+
+## D-093
+- Decision: A welcome page opens once after installing. It explains what the extension does with Gmail, how to pin it, and has a "Connect Gmail" button.
+- I said: Picked "Welcome page" from the options offered.
+- Intent: Get the sign-in done before anyone is waiting for a code (inferred).
+- Context: `welcome.html`, `src/welcome.tsx` and `src/background.ts`. The popup closes when the sign-in window opens, and nothing explained why.
+- Why: not stated.
+- Rejected: Explaining it only in the README; reason not stated.
+
+## D-094
+- Decision: One command, `npm run package`, tests, builds and creates the zip. I upload it to a GitHub release by hand. D-035 (no CI) stays.
+- I said: Picked "One command" from the options offered.
+- Intent: Keep releases simple (inferred).
+- Context: `scripts/package.mjs`.
+- Why: not stated.
+- Rejected: Having GitHub build the zip for every version tag; reason not stated.
+
+## D-095
+- Decision: The project is under the MIT license. Codes from unknown senders are still filled in, as in D-052.
+- I said: "just add the mit lisence."
+- You had: Suggested to stop filling in codes from unknown senders before sharing the extension, together with adding the license.
+- Intent: Be covered by a standard disclaimer when others use the extension (inferred).
+- Context: After I asked whether sharing the extension is safe for me. `LICENSE` uses my GitHub name.
+- Why: not stated.
+- Rejected: Only showing codes from unknown senders for copying; reason not stated.

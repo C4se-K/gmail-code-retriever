@@ -1,17 +1,12 @@
+@import "./theme.css";
+
 :root {
-  --backdrop: #36393d;
   /* Outside the rounded border. Fits the browser's mode, so the popup itself
      looks round. This one is for dark mode. */
   --corner: #2a2c30;
-  /* The slider's knob, the box around the code and the popup's border. */
-  --raised: #4b4f55;
   /* Darker than the backdrop, so the knob stays visible. */
   --track-off: #202225;
-  --accent: #a3e635;
-  --warning: #fbbc04;
-  --text: #e8eaed;
   --radius: 20px;
-  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {

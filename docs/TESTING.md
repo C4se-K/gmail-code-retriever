@@ -11,6 +11,7 @@ Before you start, run `npm run build` and reload the extension in `brave://exten
 | Check | Steps | Expected | Result |
 |---|---|---|---|
 | Sign in from scratch in Brave. | Remove the extension's access in your Google account, restart Brave, open the demo page, press Test, and send yourself "Your code is" with that code from a second email account. Then click the extension. | The sign-in window opens once and the popup closes. After signing in, the page shows "Code accepted" without another click. | |
+| Install from the zip. | Run `npm run package`, unzip the file from `release/` into a new folder and load that folder in a browser profile without the extension. Follow only the README. | The welcome page opens once. After "Connect Gmail" it says "Connected", and the extension works on the demo page. | |
 | Not a website. | Open `brave://extensions` and click the extension. | A yellow triangle with "This page can't be read." | |
 | No code. | When no code has arrived for more than 10 minutes, click the extension on any website and wait. | The spinner for about 40 seconds, then a yellow triangle with "Failed to find code". | |
 

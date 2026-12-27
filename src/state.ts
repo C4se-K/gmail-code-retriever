@@ -8,6 +8,16 @@ export type Message =
   | { type: "opened" }
   | { type: "setEnabled"; enabled: boolean };
 
+/** Sent by the welcome page, to sign in to Google. */
+export interface ConnectMessage {
+  type: "connect";
+}
+
+export interface ConnectResult {
+  /** Undefined if signing in worked. */
+  error?: string;
+}
+
 /** What is known about a run. The popup shows only some of it. */
 export interface Progress {
   domain?: string;

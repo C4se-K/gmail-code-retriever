@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { getToken } from "../../src/auth";
 import { runPipeline } from "../../src/pipeline";
-import type { Message } from "../../src/state";
+import type { ConnectMessage, Message } from "../../src/state";
 import { getOpenPage } from "../../src/tab";
 
+vi.mock("../../src/auth", () => ({ getToken: vi.fn() }));
 vi.mock("../../src/pipeline", () => ({ runPipeline: vi.fn() }));
 vi.mock("../../src/tab", () => ({ getOpenPage: vi.fn() }));
 
@@ -11,7 +13,10 @@ const OTHER_TAB = { tabId: 2, url: "https://github.com/" };
 
 let local: Record<string, unknown>;
 let session: Record<string, unknown>;
-let send: (message: Message) => void;
+/** Resolves with the background's answer. */
+let send: (message: Message | ConnectMessage) => Promise<unknown>;
+let install: (details: { reason: string }) => void;
+const createTab = vi.fn();
 /** Ends the runs, in the order they were started. */
 let finish: (() => void)[];
 
@@ -29,7 +34,7 @@ function settle(): Promise<void> {
 }
 
 async function deliver(...messages: Message[]): Promise<void> {
-  messages.forEach((message) => send(message));
+  messages.forEach((message) => void send(message));
   await settle();
 }
 
@@ -49,13 +54,26 @@ beforeEach(async () => {
   vi.mocked(runPipeline)
     .mockReset()
     .mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
+  vi.mocked(getToken).mockReset().mockResolvedValue("token");
+  createTab.mockReset();
   vi.stubGlobal("chrome", {
     storage: { local: stubArea(local), session: stubArea(session) },
+    tabs: { create: createTab },
     runtime: {
+      getURL: (path: string) => `chrome-extension://id/${path}`,
+      onInstalled: {
+        addListener: (listener: typeof install) => (install = listener),
+      },
       onMessage: {
         addListener: (
-          listener: (message: Message, sender: object, respond: () => void) => void,
-        ) => (send = (message) => listener(message, {}, () => {})),
+          listener: (
+            message: Message | ConnectMessage,
+            sender: object,
+            respond: (answer?: unknown) => void,
+          ) => void,
+        ) =>
+          (send = (message) =>
+            new Promise((resolve) => void listener(message, {}, resolve))),
       },
     },
   });
@@ -130,6 +148,34 @@ test.each([
   await settle();
   await deliver(opened);
   expect(runPipeline).toHaveBeenCalledTimes(2);
+});
+
+test("the welcome page opens after installing, but not after an update", () => {
+  install({ reason: "update" });
+  expect(createTab).not.toHaveBeenCalled();
+  install({ reason: "install" });
+  expect(createTab).toHaveBeenCalledExactlyOnceWith({
+    url: "chrome-extension://id/welcome.html",
+  });
+});
+
+test("connecting signs in without starting a run", async () => {
+  expect(await send({ type: "connect" })).toEqual({});
+  expect(getToken).toHaveBeenCalledOnce();
+  await settle();
+  expect(runPipeline).not.toHaveBeenCalled();
+});
+
+test("a failed sign-in is answered with the reason", async () => {
+  vi.mocked(getToken).mockRejectedValue(new Error("access_denied"));
+  expect(await send({ type: "connect" })).toEqual({ error: "access_denied" });
+});
+
+test("the switch still works while the sign-in window is open", async () => {
+  vi.mocked(getToken).mockReturnValue(new Promise(() => {}));
+  void send({ type: "connect" });
+  await deliver(turnOff);
+  expect(local.enabled).toBe(false);
 });
 
 test("progress is saved for the popup", async () => {

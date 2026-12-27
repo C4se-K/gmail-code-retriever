@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "Gmail Code Retriever",
   "version": "0.0.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5lySxbCqmRddeXDCAu3fGNkzbXTx6bm1ZmatfbXdLliushNmWqhlMfTEY194AVFqNjfrk0olhjOPHMaToSlTUFM7G6ynM344Lr93RJDhKd7qLHouEc7d6nY9NYTvkpzVDlgQJnfuCOKpYIFyA4msXhGDJzqgiCDV2FHE97bNdsY+BoQjg1xi95QOMAe7SGx/OjkqdoNO8E4D0BLVF/r6bgp241FZ+qy9zr10ulNMqQ4lKA0+DSRxlWiqP3rJkrQ2bOcpieXGm+buZhfPWmb7C9fgDe/alUUs8GzBNtKIaWS0b0w3Ra4eNdFMzy33tnVR+6Mbb4qPAN5Yhk4h0qT7bwIDAQAB",
   "permissions": ["identity", "storage", "activeTab", "scripting"],
   "background": {
     "service_worker": "background.js",

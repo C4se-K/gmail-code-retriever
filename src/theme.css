@@ -1,0 +1,10 @@
+/* Shared by the popup and the welcome page. */
+:root {
+  --backdrop: #36393d;
+  /* The slider's knob, the box around the code and the popup's border. */
+  --raised: #4b4f55;
+  --accent: #a3e635;
+  --warning: #fbbc04;
+  --text: #e8eaed;
+  color-scheme: dark;
+}

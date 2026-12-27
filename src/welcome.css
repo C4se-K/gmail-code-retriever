@@ -1,0 +1,76 @@
+@import "./theme.css";
+
+body {
+  margin: 0;
+  background: var(--backdrop);
+  color: var(--text);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+
+h2 {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 18px;
+}
+
+p {
+  margin: 0;
+}
+
+section {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+button {
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #202225;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.connected {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.failed {
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}

@@ -3,7 +3,11 @@ import { defineConfig } from "vite";
 export default defineConfig({
   build: {
     rolldownOptions: {
-      input: { popup: "index.html", background: "src/background.ts" },
+      input: {
+        popup: "index.html",
+        welcome: "welcome.html",
+        background: "src/background.ts",
+      },
       output: {
         // The manifest refers to background.js by name, so it can't be hashed.
         entryFileNames: ({ name }) =>

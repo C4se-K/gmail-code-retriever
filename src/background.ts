@@ -1,9 +1,12 @@
+import { getToken } from "./auth";
 import { getSiteName } from "./match";
 import { runPipeline } from "./pipeline";
 import {
   ENABLED_KEY,
   PROGRESS_KEY,
   readEnabled,
+  type ConnectMessage,
+  type ConnectResult,
   type Message,
   type Progress,
 } from "./state";
@@ -74,8 +77,31 @@ async function handle(message: Message): Promise<void> {
   }
 }
 
+async function connect(): Promise<ConnectResult> {
+  try {
+    await getToken();
+    return {};
+  } catch (cause) {
+    return { error: cause instanceof Error ? cause.message : String(cause) };
+  }
+}
+
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason !== "install") return;
+  void chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+});
+
 chrome.runtime.onMessage.addListener(
-  (message: Message, _sender, sendResponse: () => void) => {
+  (
+    message: Message | ConnectMessage,
+    _sender,
+    sendResponse: (result?: ConnectResult) => void,
+  ) => {
+    if (message.type === "connect") {
+      // Not queued, so an open sign-in window doesn't block the switch.
+      void connect().then(sendResponse);
+      return true; // Keeps the channel open for the answer.
+    }
     queue = queue
       .then(() => handle(message))
       .catch((error: unknown) => console.error(error));

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
+    "package": "npm test && npm run build && node scripts/package.mjs",
     "demo": "vite demo --port 5174 --strictPort",
     "test": "vitest run",
     "test:watch": "vitest"
