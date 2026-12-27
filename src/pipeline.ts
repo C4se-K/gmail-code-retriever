@@ -1,4 +1,6 @@
 import {
+  FAST_POLL_DURATION_MS,
+  FAST_POLL_INTERVAL_MS,
   POLL_DURATION_MS,
   POLL_INTERVAL_MS,
   SCAN_RANGE_SECONDS,
@@ -16,11 +18,19 @@ import type { Progress } from "./state";
 import type { OpenPage } from "./tab";
 import { readSkipped, remember } from "./tried";
 
+/** A code that was filled in, and what happened on the page. */
+interface FilledCode {
+  code: string;
+  report: FillReport;
+}
+
 export interface TryResult {
   /** Undefined if no code worked. */
   accepted?: string;
   /** Codes that were filled in, but that the page didn't accept. */
   rejected: string[];
+  /** The last of the rejected codes. A slow site may still accept it. */
+  lastRejected?: FilledCode;
   /** What happened on the page with the last code tried. */
   report?: FillReport;
 }
@@ -100,6 +110,7 @@ export async function tryCodes(
   onRejected?: (code: string) => Promise<void>,
 ): Promise<TryResult> {
   const rejected: string[] = [];
+  let lastRejected: FilledCode | undefined;
   let report: FillReport | undefined;
   for (const code of new Set(codes)) {
     if (signal.aborted) break;
@@ -112,17 +123,19 @@ export async function tryCodes(
       return { accepted: code, rejected, report };
     }
     rejected.push(code);
+    lastRejected = { code, report };
     // A button that wasn't clicked means the page may never have checked the
     // code. Without a button, the page submits on its own.
     if (report.clicked || report.button === undefined) await onRejected?.(code);
   }
-  return { rejected, report };
+  return { rejected, lastRejected, report };
 }
 
 /**
  * Searches for codes and tries them on the page, again and again until one is
- * accepted, the time is up or the signal is aborted. Then archives the email
- * with the accepted code. Never rejects: errors are part of the progress.
+ * accepted, the time is up or the signal is aborted. Keeps looking at the page
+ * too, since a slow site may accept a code late. Then archives the email with
+ * the accepted code. Never rejects: errors are part of the progress.
  */
 export async function runPipeline(
   page: OpenPage,
@@ -137,9 +150,28 @@ export async function runPipeline(
     onUpdate(progress);
   }
 
+  /** `emailIds` are the emails with this code, the one that was tried first. */
+  async function accept(
+    { code, report }: FilledCode,
+    emailIds: string[],
+  ): Promise<void> {
+    update({ status: `Accepted: ${code}`, report });
+    await remember(emailIds);
+    if (signal.aborted) return;
+    try {
+      await archiveEmail(emailIds[0]);
+    } catch (cause) {
+      // Caught here, since the code was accepted all the same.
+      update({ error: `Could not archive the email: ${getErrorText(cause)}` });
+    }
+  }
+
   const known = new Map<string, GmailMessage>();
   const rejected = new Set<string>();
-  let deadline: number | undefined;
+  /** The last code filled in, while the page still asks for one. */
+  let watched: { filled: FilledCode; emailIds: string[] } | undefined;
+  let lookedAt = 0;
+  let clockStart: number | undefined;
   try {
     update({ status: "Searching emails…" });
     const skipped = await readSkipped(site);
@@ -151,7 +183,7 @@ export async function runPipeline(
       const codes = queue.map(({ code }) => code);
       if (signal.aborted) return;
       // Set after the first search, so signing in doesn't use up the time.
-      deadline ??= Date.now() + POLL_DURATION_MS;
+      clockStart ??= Date.now();
       update({ codes });
 
       const untried = queue.filter(
@@ -162,6 +194,17 @@ export async function runPipeline(
           .filter((queued) => queued.code === code)
           .map(({ emailId }) => emailId);
       }
+
+      // Also before a new code, so it isn't filled into whatever page is next.
+      const isLookDue = startedAt - lookedAt >= SUBMIT_WAIT_MS;
+      if (watched && (isLookDue || untried.length > 0)) {
+        lookedAt = startedAt;
+        const { code, report } = watched.filled;
+        const isAccepted = !(await isStillAsking(page.tabId, code, report));
+        if (signal.aborted) return;
+        if (isAccepted) return await accept(watched.filled, watched.emailIds);
+      }
+
       if (untried.length > 0) {
         update({ status: "Trying codes…" });
         const result = await tryCodes(
@@ -171,27 +214,24 @@ export async function runPipeline(
           (code) => remember(emailsWith(code), site),
         );
         update({ report: result.report });
-        if (result.accepted) {
-          update({ status: `Accepted: ${result.accepted}` });
-          const sources = emailsWith(result.accepted);
-          await remember(sources);
-          if (signal.aborted) return;
-          try {
-            // If several emails have this code, the first is the one that was tried.
-            await archiveEmail(sources[0]);
-          } catch (cause) {
-            // Caught here, since the code was accepted all the same.
-            update({
-              error: `Could not archive the email: ${getErrorText(cause)}`,
-            });
-          }
-          return;
+        const { accepted: code, report, lastRejected } = result;
+        if (code !== undefined && report) {
+          return await accept({ code, report }, emailsWith(code));
         }
         result.rejected.forEach((code) => rejected.add(code));
+        if (lastRejected) {
+          watched = {
+            filled: lastRejected,
+            emailIds: emailsWith(lastRejected.code),
+          };
+          lookedAt = Date.now();
+        }
       }
 
-      const next = Math.max(Date.now(), startedAt + POLL_INTERVAL_MS);
-      if (next > deadline) break;
+      const isFast = startedAt < clockStart + FAST_POLL_DURATION_MS;
+      const interval = isFast ? FAST_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+      const next = Math.max(Date.now(), startedAt + interval);
+      if (next > clockStart + POLL_DURATION_MS) break;
       update({
         status:
           codes.length > 0

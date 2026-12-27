@@ -555,3 +555,20 @@
 - Context: `src/check.ts`, after an evaluation of the build in which 10 of 11 made-up sentences gave the wrong result. The plan I approved leaves the known limitations from D-033 as they are.
 - Why: No later step can work if the code isn't found (inferred).
 - Rejected: Doing one of these first: finding out why late emails are missed, or making runs cope with slow sites and failed Gmail requests; reasons not stated.
+
+## D-069
+- Decision: After the first check, the page is checked again every 2 seconds for as long as the run lasts. If the code field is gone by then, the last code that was filled in counts as accepted and its email is archived. Reverses the part of D-042 that made the single check after 2 seconds final.
+- I said: "yes, keep checking the page every two seconds."
+- You had: Looked at the page once, 2 seconds after submitting, and counted the code as rejected if the field was still there.
+- Intent: Get the email archived on sites that take longer to respond (inferred).
+- Context: `src/pipeline.ts`. On Nike the code was accepted, but the popup said that no code had worked, and the email wasn't archived.
+- Why: One check is too early for a slow site (inferred).
+- Rejected: Waiting longer than 2 seconds before the single check, because it slows down every wrong code (inferred).
+
+## D-070
+- Decision: Gmail is checked every second for the first 20 seconds, then every 2 seconds until the 40 second mark. Then the run ends. Reverses D-059.
+- I said: "for the first 20 seconds, the check happens every one second. and after that, every 2 secconds until the 40 second mark. then quits."
+- Intent: Find the code sooner, and also catch emails that arrive later (inferred).
+- Context: `src/pipeline.ts` and the timing values in `src/config.ts`. The plan I approved counts the time from the end of the first search, as before.
+- Why: not stated.
+- Rejected: Every 2 seconds for 30 seconds, from D-059; reason not stated.

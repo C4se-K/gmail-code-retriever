@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  FAST_POLL_DURATION_MS,
+  FAST_POLL_INTERVAL_MS,
   POLL_DURATION_MS,
   POLL_INTERVAL_MS,
   SCAN_RANGE_SECONDS,
@@ -215,15 +217,21 @@ describe("a whole run", () => {
     });
   });
 
-  test("checks every 2 seconds for 30 seconds, then gives up", async () => {
-    expect([POLL_INTERVAL_MS, POLL_DURATION_MS]).toEqual([2000, 30_000]);
+  test("checks every second for 20 seconds, every 2 until 40, then gives up", async () => {
+    expect([FAST_POLL_INTERVAL_MS, FAST_POLL_DURATION_MS]).toEqual([
+      1000, 20_000,
+    ]);
+    expect([POLL_INTERVAL_MS, POLL_DURATION_MS]).toEqual([2000, 40_000]);
     serve([]);
     const run = start();
     await vi.runAllTimersAsync();
     await run;
 
     const offsets = searches.map((time) => time - searches[0]);
-    expect(offsets).toEqual(Array.from({ length: 16 }, (_, i) => i * 2000));
+    expect(offsets).toEqual([
+      ...Array.from({ length: 20 }, (_, i) => i * 1000),
+      ...Array.from({ length: 11 }, (_, i) => 20_000 + i * 2000),
+    ]);
     expect(updates.at(-1)?.status).toBe("No code in the last 10 minutes.");
   });
 
@@ -313,7 +321,7 @@ describe("a whole run", () => {
   test("stopping between checks ends it without another update", async () => {
     serve([]);
     const run = start();
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS / 2);
+    await vi.advanceTimersByTimeAsync(FAST_POLL_INTERVAL_MS / 2);
     const before = updates.length;
     controller.abort();
     // No timers are run, so this would hang if it kept waiting.
@@ -381,6 +389,96 @@ describe("a whole run", () => {
     await vi.runAllTimersAsync();
     await run;
     expect(findField).toHaveBeenCalledOnce();
+    expect(archiveEmail).not.toHaveBeenCalled();
+  });
+
+  test("a code that a slow site accepts late is archived after all", async () => {
+    serve([
+      email("a@example.com", "222222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    // One look for each code, then one where the page is still busy.
+    vi.mocked(findField)
+      .mockResolvedValueOnce(FIELD)
+      .mockResolvedValueOnce(FIELD)
+      .mockResolvedValueOnce(FIELD)
+      .mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["222222", "111111"]);
+    expect(updates.at(-1)).toMatchObject({
+      status: "Accepted: 111111",
+      report: FILLED,
+    });
+    expect(vi.mocked(archiveEmail).mock.calls).toEqual([["email-111111-1000"]]);
+    expect(vi.mocked(remember).mock.calls.at(-1)).toEqual([
+      ["email-111111-1000"],
+    ]);
+  });
+
+  test("the page is looked at every 2 seconds until the run ends", async () => {
+    serve([email("a@example.com", "111111")]);
+    const looks: number[] = [];
+    vi.mocked(findField).mockImplementation(async () => {
+      looks.push(Date.now());
+      return FIELD;
+    });
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    const offsets = looks.map((time) => time - searches[0]);
+    expect(offsets).toEqual(Array.from({ length: 20 }, (_, i) => 2000 + i * 2000));
+    expect(updates.at(-1)?.status).toBe("None of the codes worked.");
+  });
+
+  test("a code that finds no field doesn't replace the one before it", async () => {
+    serve([
+      email("a@example.com", "222222", 2000),
+      email("a@example.com", "111111", 1000),
+    ]);
+    // The page moves on right after the first look.
+    vi.mocked(fillCode)
+      .mockResolvedValueOnce(FILLED)
+      .mockResolvedValue(NO_FIELD);
+    vi.mocked(findField)
+      .mockResolvedValueOnce(FIELD)
+      .mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(updates.at(-1)).toMatchObject({
+      status: "Accepted: 222222",
+      report: FILLED,
+    });
+    expect(vi.mocked(archiveEmail).mock.calls).toEqual([["email-222222-2000"]]);
+  });
+
+  test("a new code isn't filled in once the page has moved on", async () => {
+    const old = email("a@example.com", "111111", 1000);
+    serve([old], [email("a@example.com", "222222", 2000), old]);
+    vi.mocked(findField)
+      .mockResolvedValueOnce(FIELD)
+      .mockResolvedValue(NO_FIELD);
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(triedCodes()).toEqual(["111111"]);
+    expect(vi.mocked(archiveEmail).mock.calls).toEqual([["email-111111-1000"]]);
+  });
+
+  test("nothing is archived when it is stopped during a later look", async () => {
+    serve([email("a@example.com", "111111")]);
+    vi.mocked(findField)
+      .mockResolvedValueOnce(FIELD)
+      .mockImplementation(async () => {
+        controller.abort();
+        return NO_FIELD;
+      });
+    const run = start();
+    await vi.runAllTimersAsync();
+    await run;
+    expect(findField).toHaveBeenCalledTimes(2);
     expect(archiveEmail).not.toHaveBeenCalled();
   });
 
