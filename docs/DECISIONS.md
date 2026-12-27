@@ -713,3 +713,28 @@
 - Context: `src/popup.css`. Everything else keeps its colors in both modes.
 - Why: Dark corners only blend in when the browser around them is dark (inferred).
 - Rejected: No alternatives were discussed.
+
+## D-088
+- Decision: The thin line that Brave draws around the popup is left as it is.
+- I said: Picked "Leave it" from the options offered, after asking "that thin line, can its color be changed".
+- Intent: Get rid of the line around the popup, if possible (inferred).
+- Context: Brave draws the line outside the extension's page, in a color from its own palette, so the extension can't recolor it.
+- Why: not stated.
+- Rejected: Giving the popup's border or its corners the color of the line; reasons not stated.
+
+## D-089
+- Decision: The copy button is a lime green icon of two overlapping squares, at the right end of the box around the code, which now takes the full width. On hover, a lime green outline appears around the button. Changes the button from D-078 and the box from D-081.
+- I said: "replace the copy text with the copy icon." and "make it so that the copy paste button is inside the code box, which extends to the right side."
+- You had: A separate button with the text "Copy" to the right of the box.
+- Intent: Touch up how the popup looks (inferred).
+- Context: `src/popup.tsx` and `src/popup.css`. The bottom left square is hidden where the squares overlap, with a gap so that they don't touch. A long code must not overlap the button.
+- Why: not stated.
+- Rejected: No alternatives were discussed.
+
+## D-090
+- Decision: After a click, the copy icon turns into a lime green check mark, or a yellow X if copying failed. It stays until a new code appears.
+- I said: Picked "Check mark or X" from the options offered.
+- Intent: Still see whether copying worked, without the text (inferred).
+- Context: `src/popup.tsx`.
+- Why: not stated.
+- Rejected: Going back to the squares after 2 seconds, and an icon that never changes; reasons not stated.

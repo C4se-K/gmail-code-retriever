@@ -17,23 +17,51 @@ function Spinner() {
   return <div className="spinner" role="status" aria-label="Looking for a code" />;
 }
 
+type CopyState = "idle" | "copied" | "failed";
+
+const COPY_LABELS: Record<CopyState, string> = {
+  idle: "Copy code",
+  copied: "Copied",
+  failed: "Copy failed",
+};
+
+function CopyIcon({ state }: { state: CopyState }) {
+  return (
+    <svg className={state} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      {state === "idle" && (
+        <>
+          <rect x="10" y="2" width="12" height="12" rx="2" />
+          {/* The square behind it, ending just before the one in front. */}
+          <path d="M6 10H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2" />
+        </>
+      )}
+      {state === "copied" && <path d="M4 13l5 5L20 6" />}
+      {state === "failed" && <path d="M5 5l14 14M19 5 5 19" />}
+    </svg>
+  );
+}
+
 function Code({ code }: { code: string }) {
-  const [label, setLabel] = useState("Copy");
+  const [state, setState] = useState<CopyState>("idle");
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(code);
-      setLabel("Copied");
+      setState("copied");
     } catch {
-      setLabel("Copy failed");
+      setState("failed");
     }
   }
 
   return (
     <div className="code">
       <output>{code}</output>
-      <button type="button" onClick={() => void copy()}>
-        {label}
+      <button
+        type="button"
+        aria-label={COPY_LABELS[state]}
+        onClick={() => void copy()}
+      >
+        <CopyIcon state={state} />
       </button>
     </div>
   );
@@ -45,8 +73,8 @@ function Warning({ text }: { text: string }) {
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
         <path
           d="M12 3 22 20H2Z"
-          fill="#fbbc04"
-          stroke="#fbbc04"
+          fill="var(--warning)"
+          stroke="var(--warning)"
           strokeWidth="2"
           strokeLinejoin="round"
         />

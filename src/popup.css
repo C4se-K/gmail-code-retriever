@@ -7,8 +7,8 @@
   --raised: #4b4f55;
   /* Darker than the backdrop, so the knob stays visible. */
   --track-off: #202225;
-  --border: #63686f;
   --accent: #a3e635;
+  --warning: #fbbc04;
   --text: #e8eaed;
   --radius: 20px;
   color-scheme: dark;
@@ -126,17 +126,21 @@ body {
 /* Code */
 
 .code {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  padding: 4px 4px 4px 10px;
+  border-radius: 12px;
+  background: var(--raised);
 }
 
 .code output {
-  padding: 4px 10px;
-  border-radius: 12px;
-  background: var(--raised);
+  /* A code that is too long wraps instead of reaching the button. */
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--accent);
   font-size: 24px;
   font-weight: 600;
@@ -145,17 +149,37 @@ body {
 }
 
 .code button {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  /* Always there, so nothing moves when it gets its color. */
+  border: 2px solid transparent;
+  border-radius: 8px;
+  outline: none;
+  background: none;
   cursor: pointer;
 }
 
-.code button:hover {
-  background: var(--raised);
+.code button:hover,
+.code button:focus-visible {
+  border-color: var(--accent);
+}
+
+.code svg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.code svg.failed {
+  stroke: var(--warning);
 }
 
 /* Warning */

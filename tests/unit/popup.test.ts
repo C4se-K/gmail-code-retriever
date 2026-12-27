@@ -87,13 +87,13 @@ test("the code replaces the spinner, without any readouts", async () => {
   await open(true, WORKING);
   await vi.waitFor(() => expect(getSpinner()).not.toBeNull());
   change({ progress: { newValue: FOUND } });
-  await vi.waitFor(() => expect(text()).toBe("On111111Copy"));
+  await vi.waitFor(() => expect(text()).toBe("On111111"));
   expect(getSpinner()).toBeNull();
 });
 
 test("the code stays if the site hasn't accepted it in time", async () => {
   await open(true, { ...FOUND, timedOut: true });
-  await vi.waitFor(() => expect(text()).toBe("On111111Copy"));
+  await vi.waitFor(() => expect(text()).toBe("On111111"));
 });
 
 test("it says so when no code was found in time", async () => {
@@ -122,11 +122,12 @@ test("the button copies the code, and starts over for a new code", async () => {
     .spyOn(navigator.clipboard, "writeText")
     .mockResolvedValue(undefined);
   getCopyButton()!.click();
-  await vi.waitFor(() => expect(getCopyButton()!.textContent).toBe("Copied"));
+  await vi.waitFor(() => expect(getCopyButton()!.getAttribute("aria-label")).toBe("Copied"));
   expect(writeText).toHaveBeenCalledWith("111111");
 
   change({ progress: { newValue: { ...FOUND, code: "333333" } } });
-  await vi.waitFor(() => expect(text()).toBe("On333333Copy"));
+  await vi.waitFor(() => expect(text()).toBe("On333333"));
+  expect(getCopyButton()!.getAttribute("aria-label")).toBe("Copy code");
 });
 
 test("it says so when copying fails", async () => {
@@ -135,7 +136,7 @@ test("it says so when copying fails", async () => {
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error());
   getCopyButton()!.click();
   await vi.waitFor(() =>
-    expect(getCopyButton()!.textContent).toBe("Copy failed"),
+    expect(getCopyButton()!.getAttribute("aria-label")).toBe("Copy failed"),
   );
 });
 

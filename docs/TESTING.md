@@ -21,7 +21,7 @@ Before you start, run `npm run build` and reload the extension in `brave://exten
 | Spinner. | Click the extension on a website without a code to find. | A ring with an empty center and a gap turns slowly and evenly. | |
 | Slider. | Click the switch a few times. | The knob slides from one end to the other each time. | |
 | Corners. | Open the popup with the browser in dark mode, then in light mode. | Outside the rounded border, the corners are darker than the backdrop in dark mode, and lighter than the border in light mode. | |
-| Copy button. | Have a code found on the demo page. Press Copy in the popup and paste somewhere. | The button is to the right of the code and changes to "Copied". The pasted text is the code. | |
+| Copy button. | Have a code found on the demo page. Hover over the two squares at the right end of the code box, click them and paste somewhere. | On hover, a lime green outline appears around the squares. After the click they turn into a check mark. The pasted text is the code. | |
 
 ## Background and switch
 
